@@ -262,7 +262,9 @@ async function decideAsManager(requestId: string) {
   const signIn = await c.auth.signInWithPassword({ email: SEEDED.manager.email, password: e2ePassword() });
   if (signIn.error) throw signIn.error;
   const decided = await c.rpc("decide_leave_request", { p_request_id: requestId, p_outcome: "approved" });
-  await c.auth.signOut();
+  // Local only: a bare signOut() defaults to scope "global" and revokes every session of this
+  // user, including the manager's browser session in a11y.spec.ts running in a parallel worker (#458).
+  await c.auth.signOut({ scope: "local" });
   if (decided.error) throw decided.error;
 }
 
