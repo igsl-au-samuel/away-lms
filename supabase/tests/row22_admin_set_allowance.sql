@@ -7,7 +7,7 @@
 -- that landed; A039 deleted the guard, and they run here every time.
 begin;
 
-select plan(16);
+select plan(18);
 
 select tests.create_user('admin', 'QLD') as adm \gset
 select tests.create_user('employee', 'QLD') as emp \gset
@@ -83,6 +83,19 @@ select tests.as_authenticated(:'adm');
 select throws_ok(
   format('select public.admin_set_allowance(%L, %L, 2026::smallint, 5)', :'emp', :'uncapped'),
   'P0001', 'type_uncapped', 'an uncapped type raises type_uncapped'
+);
+
+-- #213: an unknown target used to raise 23503 from the insert's FK (set path) or succeed
+-- silently with a null result (clear path). Both now answer not_found.
+select throws_ok(
+  format('select public.admin_set_allowance(%L, %L, 2026::smallint, 10)',
+         '00000000-0000-0000-0000-000000000000'::uuid, :'capped'),
+  'P0001', 'not_found', 'an unknown user raises not_found on the set path'
+);
+select throws_ok(
+  format('select public.admin_set_allowance(%L, %L, 2026::smallint, null)',
+         '00000000-0000-0000-0000-000000000000'::uuid, :'capped'),
+  'P0001', 'not_found', 'an unknown user raises not_found on the clear path, not a silent no-op'
 );
 
 select tests.as_authenticated(:'emp');
