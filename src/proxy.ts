@@ -19,7 +19,16 @@ export async function proxy(request: NextRequest) {
     },
   );
   // getUser() validates the token with Auth and refreshes cookies (research R3).
-  await supabase.auth.getUser();
+  const { error } = await supabase.auth.getUser();
+  if (error) {
+    const authCookies = request.cookies
+      .getAll()
+      .map((cookie) => cookie.name)
+      .filter((name) => name.includes("-auth-token"));
+    console.error(
+      `[diag] proxy ${request.nextUrl.pathname}: ${error.name} code=${(error as { code?: string }).code ?? "-"} status=${(error as { status?: number }).status ?? "-"} msg=${error.message} cookies=[${authCookies.join(",")}]`,
+    );
+  }
   return response;
 }
 
