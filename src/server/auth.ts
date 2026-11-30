@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { JWK, SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { createClient } from "../lib/supabase/server";
 import type { Database } from "../lib/database.types";
@@ -15,11 +15,40 @@ export type Viewer = {
   is_demo: boolean;
 };
 
-/** Current user's profile via whoami(), or null (signed out, no profile, inactive). */
+/**
+ * The project's public signing keys, cached per isolate. `getClaims()` verifies the token
+ * against them locally; without them each request's freshly built client fetches the JWKS
+ * itself, which is the round trip this cache exists to remove (auth-js caches the set on the
+ * client, and a server client lives for one request). Ten minutes matches auth-js's own TTL;
+ * a rotated key still verifies, because a `kid` missing from the supplied set makes
+ * `getClaims()` fetch the live JWKS on its own.
+ */
+export const JWKS_TTL_MS = 10 * 60 * 1000;
+let jwks: { keys: JWK[] } | null = null;
+let jwksFetchedAt = 0;
+
+async function projectJwks(): Promise<{ keys: JWK[] }> {
+  if (jwks && Date.now() - jwksFetchedAt < JWKS_TTL_MS) return jwks;
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`);
+  if (!res.ok) throw new Error(`jwks fetch failed with ${res.status}`);
+  jwks = (await res.json()) as { keys: JWK[] };
+  jwksFetchedAt = Date.now();
+  return jwks;
+}
+
+/**
+ * Current user's profile via whoami(), or null (signed out, no profile, inactive).
+ * The token is verified locally — the proxy has already refreshed it against Auth — and the
+ * profile query is the only Supabase call a signed-in page still makes for identity (#216).
+ */
 export async function getViewer(client?: SupabaseClient<Database>): Promise<Viewer | null> {
   const supabase = client ?? (await createClient());
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
+  try {
+    const { data } = await supabase.auth.getClaims(undefined, { jwks: await projectJwks() });
+    if (!data?.claims) return null;
+  } catch {
+    return null;
+  }
   const { data } = await supabase.rpc("whoami");
   return (data as Viewer | null) ?? null;
 }

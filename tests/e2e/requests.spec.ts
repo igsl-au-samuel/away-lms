@@ -307,3 +307,70 @@ test("My requests narrows to the status named in the URL", async ({ page, login,
     }
   }
 });
+
+// #441: the control in the test above cannot see `.eq("user_id", viewer.id)` — an employee's policy
+// is `user_id = auth.uid()`, so RLS hides a colleague's row whatever the query asks for. A manager's
+// policy answers true for every row (20261017002100_policies_leave_requests.sql:7), which makes this
+// seat the one where deleting the predicate discloses: without it, "My requests" lists the whole
+// database. The row is read back with the service role first, so the absence below excludes a row
+// that is proven to exist rather than one that might never have been inserted.
+test("a manager's My requests shows their own list, not every request in the database", async ({ page }) => {
+  const admin = adminClient();
+
+  const email = `requests-manager-seat-${Date.now()}@away.test`;
+  const name = "Morgan Control";
+  const marker = `Manager seat control ${Date.now()}`;
+  const created = await admin.auth.admin.createUser({ email, password: e2ePassword(), email_confirm: true });
+  if (created.error) throw created.error;
+  const userId = created.data.user.id;
+
+  try {
+    const profile = await admin.from("profiles").insert({
+      id: userId,
+      email,
+      full_name: name,
+      role: "employee",
+      region_code: "QLD",
+      timezone: "Australia/Brisbane",
+    });
+    if (profile.error) throw profile.error;
+
+    const decider = await admin.from("profiles").select("id").eq("email", SEEDED.manager.email).single();
+    if (decider.error) throw decider.error;
+    const annual = await admin.from("leave_types").select("id").eq("name", "Annual").single();
+    if (annual.error) throw annual.error;
+
+    const inserted = await admin.from("leave_requests").insert({
+      user_id: userId,
+      leave_type_id: annual.data.id,
+      start_date: `${YEAR}-08-03`,
+      end_date: `${YEAR}-08-07`,
+      region_code: "QLD",
+      working_days: 5,
+      note: "Not the manager's business",
+      status: "approved",
+      decided_by: decider.data.id,
+      decided_at: new Date().toISOString(),
+      decision_comment: marker,
+    });
+    if (inserted.error) throw inserted.error;
+
+    // The existence proof. The manager's policy would return this row if the query stopped asking
+    // for the viewer's own — so its absence from the rendered list is the predicate's doing.
+    const proof = await admin.from("leave_requests").select("id, decision_comment").eq("user_id", userId);
+    if (proof.error) throw proof.error;
+    expect(proof.data).toEqual([{ id: expect.any(String), decision_comment: marker }]);
+
+    await loginAs(page, SEEDED.manager);
+    await page.goto("/requests");
+    await expect(page.getByRole("heading", { name: "My requests" })).toBeVisible();
+    await expect(
+      page.getByRole("row").filter({ hasText: marker }),
+      "a manager's own list shows a colleague's request — the user_id predicate is gone",
+    ).toHaveCount(0);
+  } finally {
+    await admin.from("leave_requests").delete().eq("user_id", userId);
+    await admin.from("profiles").delete().eq("id", userId);
+    await admin.auth.admin.deleteUser(userId);
+  }
+});
