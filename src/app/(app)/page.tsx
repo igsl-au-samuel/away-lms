@@ -98,7 +98,7 @@ export default async function DashboardPage() {
                       : `${formatPlainDate(r.start_date)} – ${formatPlainDate(r.end_date)}`}
                   </span>
                   {countdown !== null && <span className="muted">{countdown}</span>}
-                  <StatusBadge status={r.status as "pending" | "approved"} />
+                  <StatusBadge status={r.status} />
                 </li>
               );
             })}

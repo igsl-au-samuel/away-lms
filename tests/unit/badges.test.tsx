@@ -7,6 +7,8 @@ describe("badges", () => {
     ["pending", "Pending"],
     ["approved", "Approved"],
     ["declined", "Declined"],
+    ["withdrawn", "Withdrawn"],
+    ["cancelled", "Cancelled"],
   ] as const)("StatusBadge %s shows its label and an icon", (status, label) => {
     const html = renderToStaticMarkup(<StatusBadge status={status} />);
     expect(html).toContain(label);

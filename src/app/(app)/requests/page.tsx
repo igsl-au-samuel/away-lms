@@ -6,7 +6,7 @@ import { createClient } from "../../../lib/supabase/server";
 import { getRequestViewer } from "../../../server/auth";
 
 /**
- * The three filter tabs, which are exactly the members of the `public.request_status` enum. The
+ * The five filter tabs, which are exactly the members of the `public.request_status` enum. The
  * labels are spelled the way `StatusBadge` spells them, so the word a reader picks from the row of
  * tabs is the word still on the screen once the rows they narrowed to arrive.
  */
@@ -14,6 +14,8 @@ const STATUSES = [
   { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
   { value: "declined", label: "Declined" },
+  { value: "withdrawn", label: "Withdrawn" },
+  { value: "cancelled", label: "Cancelled" },
 ] as const;
 
 type Status = (typeof STATUSES)[number]["value"];
@@ -118,7 +120,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                       {formatDays(r.working_days)}
                     </td>
                     <td>
-                      <StatusBadge status={r.status as "pending" | "approved" | "declined"} />
+                      <StatusBadge status={r.status} />
                     </td>
                     <td>{r.decider?.full_name ?? <span className="muted">—</span>}</td>
                     <td>{r.decision_comment ?? <span className="muted">—</span>}</td>
