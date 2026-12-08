@@ -47,8 +47,7 @@ begin
         select string_agg(
                  '"' || replace(
                           case
-                            when ord in (1, 2, 7)
-                              and left(cell, 1) in ('=', '+', '-', '@', chr(9), chr(13))
+                            when left(cell, 1) in ('=', '+', '-', '@', chr(9), chr(13))
                             then '''' || cell
                             else cell
                           end,
