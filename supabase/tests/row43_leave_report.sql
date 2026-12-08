@@ -12,7 +12,7 @@
 -- `has_function` pair below is what tells those two apart.
 begin;
 
-select plan(24);
+select plan(28);
 
 select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'QLD') as mgr \gset
@@ -25,16 +25,25 @@ insert into public.leave_types (name, is_capped, default_allowance, is_active, s
 values ('Row43 open', false, null, true, 901) returning id as open_id \gset
 insert into public.leave_types (name, is_capped, default_allowance, is_active, sort_order)
 values ('Row43 retired', true, 5, false, 902) returning id as retired_id \gset
+-- #475: 1 day granted, 5 approved, so available is -4.0. A negative is not an edge case invented for
+-- the test — the product shows "Over balance by 8 days" and a "-8 days" balance on purpose.
+insert into public.leave_types (name, is_capped, default_allowance, is_active, sort_order)
+values ('Row43 over', true, 1, true, 903) returning id as over_id \gset
+-- #475: the column the guard *is* for. Named as a formula so the fix cannot be "drop the guard".
+insert into public.leave_types (name, is_capped, default_allowance, is_active, sort_order)
+values ('=HYPERLINK(x)', false, null, true, 904) returning id as formula_id \gset
 
 -- Three approved days and two pending against a 20-day allowance; one approved day on a type with no
--- cap; four days in the previous year; two days on a type that has since been retired. The note is a
--- marker string, because the only way to test a silence is to put something distinctive in the thing
--- that is supposed to be left out (acceptance criterion four).
+-- cap; four days in the previous year; two days on a type that has since been retired; five approved days
+-- against a 1-day grant, which is the over-balance row #475 turns on. The note is a marker string,
+-- because the only way to test a silence is to put something distinctive in the thing that is supposed
+-- to be left out (acceptance criterion four).
 select tests.create_request(:'emp', '2026-04-06', '2026-04-08', 'approved', :'mgr', 3, :'capped_id') as r_appr \gset
 select tests.create_request(:'emp', '2026-05-04', '2026-05-05', 'pending', null, 2, :'capped_id') as r_pend \gset
 select tests.create_request(:'emp', '2026-06-01', '2026-06-01', 'approved', :'mgr', 1, :'open_id') as r_open \gset
 select tests.create_request(:'emp', '2025-03-03', '2025-03-04', 'approved', :'mgr', 4, :'capped_id') as r_2025 \gset
 select tests.create_request(:'emp', '2026-09-01', '2026-09-01', 'approved', :'mgr', 2, :'retired_id') as r_ret \gset
+select tests.create_request(:'emp', '2026-07-06', '2026-07-10', 'approved', :'mgr', 5, :'over_id') as r_over \gset
 update public.leave_requests set note = 'ZZMARKER-note-must-not-appearZZ'
   where user_id = :'emp' and start_date = '2026-04-06';
 
@@ -130,6 +139,27 @@ select ok(
 select ok(
   (select position('2026-04-06' in csv) = 0 from public.leave_report_csv(2026::smallint)),
   'nor does any request date, which is what makes the file a utilisation total rather than an absence log');
+
+-- ---- the day-count columns stay numbers (#475) ----
+-- The first assertion is the screen value, so the next two cannot pass by testing a row that is only
+-- negative in the file. The second pins the exact cell text; the third is the general rule, and it is
+-- the one that survives someone rewording the fixture.
+select is(
+  (select available from public.leave_report(2026::smallint)
+    where person_id = :'emp' and leave_type_id = :'over_id'),
+  (-4)::numeric,
+  'the fixture is over balance on the page, so the file is being asked to carry a real negative');
+select ok(
+  (select bool_or(line ~ ',"Row43 over","1\.0","5\.0","0\.0","-4\.0","false"$')
+     from public.leave_report_csv(2026::smallint) as f,
+          unnest(string_to_array(f.csv, E'\n')) as line),
+  'the negative available_days exports as a bare number, not an apostrophe-prefixed text cell');
+select ok(
+  (select not (csv ~ ',"''-?[0-9]+(\.[0-9]+)?"') from public.leave_report_csv(2026::smallint)),
+  'no numeric-looking cell anywhere in the file carries the guard apostrophe');
+select ok(
+  (select csv like ('%"' || chr(39) || '=HYPERLINK(x)"%') from public.leave_report_csv(2026::smallint)),
+  'a leave type named as a formula is still neutralised, which is what the guard exists for');
 
 -- ---- the helper behind both reads stays unreachable from the API roles ----
 select tests.reset_role();
