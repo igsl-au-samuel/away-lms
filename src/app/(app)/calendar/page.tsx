@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { CalendarGrid, type CalendarLeave } from "../../../components/calendar-grid";
+import { ReadFailure } from "../../../components/read-failure";
 import { currentMonth, monthDays, parseMonth, shiftMonth } from "../../../lib/calendar";
 import { createClient } from "../../../lib/supabase/server";
 import { getRequestViewer } from "../../../server/auth";
@@ -69,7 +70,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
       <section className="card stack" aria-label={`Who is away in ${label}`}>
         {failed ? (
-          <p className="alert">We couldn’t load the calendar. Try again shortly.</p>
+          <ReadFailure what="load the calendar" href={`/calendar?month=${month}`} />
         ) : (
           <CalendarGrid
             month={month}

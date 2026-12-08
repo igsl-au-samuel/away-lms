@@ -25,10 +25,11 @@ export function ActiveToggle({ id, name, active }: { id: string; name: string; a
         {active ? "Deactivate" : "Reactivate"}
       </button>
       {error && (
-        <span role="alert" className="muted">
-          {" "}
+        /* `muted` is grey helper text, so a refusal here read as a note in the margin. Same shape as
+           ResultMessage's failure, which is what every other action on this page already uses (#471). */
+        <p role="alert" className="alert">
           {error}
-        </span>
+        </p>
       )}
     </>
   );

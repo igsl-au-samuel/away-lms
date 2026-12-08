@@ -3,6 +3,7 @@ import { AllowanceLog, type AllowanceLogEntry } from "../../../components/allowa
 import { DemoBadge } from "../../../components/badges";
 import { formatDays } from "../../../components/balances";
 import { Forbidden } from "../../../components/forbidden";
+import { ReadFailure } from "../../../components/read-failure";
 import { formatPlainDate } from "../../../lib/dates";
 import { createClient } from "../../../lib/supabase/server";
 import { getApproverViewer } from "../../../server/auth";
@@ -55,7 +56,7 @@ export default async function ApprovalsPage() {
       <h1 style={{ margin: 0, fontSize: 24 }}>Approvals</h1>
       <section className="card stack" aria-label="Requests waiting for a decision">
         {queue.error ? (
-          <p className="alert">We couldn’t load the approval queue. Try again shortly.</p>
+          <ReadFailure what="load the approval queue" href="/approvals" />
         ) : (
           // Seven columns do not fit a phone, so this div is a real scroll region at 390px, and a
           // scroll region with nothing focusable in it is unreachable by keyboard (A076, #438).
