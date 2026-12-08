@@ -157,10 +157,12 @@ balance for that type and year (null if uncapped). FR-021.
   which is what makes "the download matches the screen" a property of one query rather
   than a hope about two.
 - Header `person,leave_type,allowance_days,taken_days,pending_days,available_days,demo`,
-  LF line endings, every cell quoted and formula-neutralised the way
-  `audit_export_csv` does it. An uncapped type's allowance and available are empty
-  cells, not the word "null" — a spreadsheet reads the second as a zero, and a zero
-  allowance is a claim about a budget nobody set.
+  LF line endings, every cell quoted, and the three text columns
+  formula-neutralised the way `audit_export_csv` does it. The four day-count columns
+  export raw: they come from `numeric`, and neutralising them would turn an
+  over-booked person's `-8.0` into a text cell that `SUM()` skips (#475). An uncapped
+  type's allowance and available are empty cells, not the word "null" — a spreadsheet
+  reads the second as a zero, and a zero allowance is a claim about a budget nobody set.
 - No row cap, unlike the audit export: this result set is people × leave types, which
   the roster bounds. A cap here could only ever hide rows.
 
