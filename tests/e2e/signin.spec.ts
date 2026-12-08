@@ -5,7 +5,11 @@ import { e2ePassword, expect, SEEDED, submitSignIn, test } from "./fixtures";
 const GENERIC_ERROR = /invalid email or password/i;
 
 /** The two alerts `src/app/(auth)/sign-in/page.tsx` renders straight from `?error=`. */
-const EXPIRED_LINK = /that link has expired or was already used\. request a new one\./i;
+const EXPIRED_LINK = /that link has expired or was already used\./i;
+// #471: the sentence used to end at "Request a new one.", which named no one who could act on it. The
+// alert now carries both ways out, and each is asserted, because the whole point of the line is the target.
+const EXPIRED_RESET = /use the forgot password\s+link below/i;
+const EXPIRED_INVITE = /ask an admin to send you a new one/i;
 const NOT_ACTIVE = /your account is no longer active\. to have it reactivated, ask an administrator\./i;
 const alertWith = (page: Page, text: RegExp) => page.getByRole("alert").filter({ hasText: text });
 
@@ -22,9 +26,11 @@ test("a wrong password shows the generic error", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in/);
 });
 
-test("an expired or already-used link says so", async ({ page }) => {
+test("an expired or already-used link says so and names who can fix it", async ({ page }) => {
   await page.goto("/sign-in?error=link");
   await expect(alertWith(page, EXPIRED_LINK)).toBeVisible();
+  await expect(alertWith(page, EXPIRED_RESET)).toBeVisible();
+  await expect(alertWith(page, EXPIRED_INVITE)).toBeVisible();
   await expect(alertWith(page, NOT_ACTIVE)).toHaveCount(0);
 });
 
