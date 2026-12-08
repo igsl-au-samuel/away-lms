@@ -281,7 +281,7 @@ test("My requests narrows to the status named in the URL", async ({ page, login,
     await expect(page.getByText("You have no declined requests.")).toBeVisible();
     await expect(page.getByText("You haven’t requested any leave yet.")).toHaveCount(0);
 
-    // A value outside the three statuses is not a missing thing, so it is not an error: it is All —
+    // A value outside the five statuses is not a missing thing, so it is not an error: it is All —
     // the same rows `/requests` with nothing on it already shows the reader, and no more. That
     // equality is why the fallback widens over one person's own list rather than disclosing: the
     // parameter can only ever narrow inside `.eq("user_id", viewer.id)`.
