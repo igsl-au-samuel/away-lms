@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StatusBadge } from "../../../components/badges";
+import { REQUEST_STATUSES, StatusBadge, type RequestStatus } from "../../../components/badges";
 import { formatDays } from "../../../components/balances";
 import { ReadFailure } from "../../../components/read-failure";
 import { formatPlainDate } from "../../../lib/dates";
@@ -7,17 +7,14 @@ import { createClient } from "../../../lib/supabase/server";
 import { getRequestViewer } from "../../../server/auth";
 
 /**
- * The three filter tabs, which are exactly the members of the `public.request_status` enum. The
- * labels are spelled the way `StatusBadge` spells them, so the word a reader picks from the row of
- * tabs is the word still on the screen once the rows they narrowed to arrive.
+ * The filter tabs are every member of `public.request_status`, and they come from the badge map rather
+ * than a list kept beside it (#468). The old comment here claimed the three tabs *were* the enum while
+ * the enum had grown to five; deriving is what stops that claim needing a person to keep it true. The
+ * word a reader picks from the row of tabs is still the word on the screen once the rows arrive.
  */
-const STATUSES = [
-  { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
-  { value: "declined", label: "Declined" },
-] as const;
+const STATUSES = REQUEST_STATUSES;
 
-type Status = (typeof STATUSES)[number]["value"];
+type Status = RequestStatus;
 type StatusFilter = (typeof STATUSES)[number];
 
 type Props = { searchParams: Promise<{ status?: string }> };
@@ -119,7 +116,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                       {formatDays(r.working_days)}
                     </td>
                     <td>
-                      <StatusBadge status={r.status as "pending" | "approved" | "declined"} />
+                      <StatusBadge status={r.status} />
                     </td>
                     <td>{r.decider?.full_name ?? <span className="muted">—</span>}</td>
                     <td>{r.decision_comment ?? <span className="muted">—</span>}</td>
