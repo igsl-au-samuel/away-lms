@@ -430,6 +430,9 @@ test("a withdrawn or cancelled request gets its own badge and the list still ren
     if (inserted.error) throw inserted.error;
 
     await login({ email, name, role: "employee" });
+    // `login` stops at the dashboard, so without this the assertions below would run against "/" — which is
+    // how the first CI run of this test failed: no "My requests" heading, and no badge rendered at all.
+    await page.goto("/requests");
     await expect(page.getByRole("heading", { name: "My requests" })).toBeVisible();
     // The assertion that carries the ticket. #469's boundary is what a throw would have shown instead, so
     // "no error page" and "both rows present" together are the difference between a white screen and a list.
