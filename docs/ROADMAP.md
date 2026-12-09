@@ -52,7 +52,7 @@ through the AI-native flow. That's the demo story.
 - [x] Remote LMS MCP CPU: accepted by Sam (no Workers Paid). 24 of 26 real-token requests exceeded 10 ms (median 34.5 ms); baseline 405/401/429 are 2 to 4 ms; cause is first-use work per fresh isolate. See `docs/spec/REMOTE-MCP.md`
 - [ ] Read the temporary `[mcp-timing]` logs in Observability (compare cpuTimeMs by `seq`), then remove them from `src/server/mcp/handler.ts` (Sam reads, agent removes)
 - [ ] One week after team use starts: check the Observability Errors card and any non-ok outcome such as `exceededCpu` for `/mcp`
-- [ ] Before real colleagues start using the app: switch demo logins off or change the demo password (left on for testing, deviates from ADR 0004; journal Session 57)
+- [x] Before real colleagues start using the app: switch demo logins off or change the demo password (done 2026-12-09: Sam used **Disable all demo logins** on `/admin/demo`. `/admin/users` then shows all six demo people — Casey Holt, Jordan Pike, Kai Leung, Mei Chan, Quinn Marsh, Rowan Ellis — with the Demo and Inactive badges and a **Reactivate** button, which is the six in `src/server/demo/roster.ts`. The ADR 0004 deviation recorded in journal Session 57 is closed; #476 asked for a SQL runbook and none was written, because the one action already existed)
 
 ## Phase 5 — Demo readiness
 - [ ] Turn human approval back on for `main` branch protection (at least one review, per T022) before the live demo
