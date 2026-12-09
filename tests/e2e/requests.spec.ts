@@ -374,3 +374,81 @@ test("a manager's My requests shows their own list, not every request in the dat
     await admin.auth.admin.deleteUser(userId);
   }
 });
+
+// #468: `withdrawn` and `cancelled` joined `public.request_status` on 2026-11-26 and `StatusBadge` never
+// learned them, so the All tab threw as soon as such a row existed. Nothing could put a row into either
+// state from the app — the withdraw and cancel RPCs have no UI and no MCP tool — which is exactly why these
+// two are written through the service role rather than clicked into place. When #175's UI half lands this
+// test stays valid: it is the badge and the list, not the route that produced the row.
+test("a withdrawn or cancelled request gets its own badge and the list still renders", async ({ page, login }) => {
+  const admin = adminClient();
+  const email = `statuses-${Date.now()}@away.test`;
+  const name = "Wendy Withdrew";
+  const created = await admin.auth.admin.createUser({ email, password: e2ePassword(), email_confirm: true });
+  if (created.error) throw created.error;
+  const userId = created.data.user.id;
+
+  try {
+    const profile = await admin.from("profiles").insert({
+      id: userId,
+      email,
+      full_name: name,
+      role: "employee",
+      region_code: "QLD",
+      timezone: "Australia/Brisbane",
+    });
+    if (profile.error) throw profile.error;
+    const annual = await admin.from("leave_types").select("id").eq("name", "Annual").single();
+    if (annual.error) throw annual.error;
+    const decider = await admin.from("profiles").select("id").eq("email", SEEDED.manager.email).single();
+    if (decider.error) throw decider.error;
+
+    const inserted = await admin.from("leave_requests").insert([
+      // `leave_requests_decision_shape_check` (20261126100100:72) refuses a withdrawn row that names a
+      // decider, and requires a cancelled one to carry at least half of the decision.
+      {
+        user_id: userId,
+        leave_type_id: annual.data.id,
+        start_date: `${YEAR}-09-01`,
+        end_date: `${YEAR}-09-02`,
+        region_code: "QLD",
+        working_days: 2,
+        status: "withdrawn",
+      },
+      {
+        user_id: userId,
+        leave_type_id: annual.data.id,
+        start_date: `${YEAR}-09-08`,
+        end_date: `${YEAR}-09-09`,
+        region_code: "QLD",
+        working_days: 2,
+        status: "cancelled",
+        decided_by: decider.data.id,
+        decided_at: new Date().toISOString(),
+      },
+    ]);
+    if (inserted.error) throw inserted.error;
+
+    await login({ email, name, role: "employee" });
+    await expect(page.getByRole("heading", { name: "My requests" })).toBeVisible();
+    // The assertion that carries the ticket. #469's boundary is what a throw would have shown instead, so
+    // "no error page" and "both rows present" together are the difference between a white screen and a list.
+    await expect(page.getByText(/this page didn/i)).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: "Withdrawn" })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: "Cancelled" })).toHaveCount(1);
+
+    const tabs = page.getByRole("navigation", { name: "Filter by status" });
+    for (const label of ["Pending", "Approved", "Declined", "Withdrawn", "Cancelled"])
+      await expect(tabs.getByRole("link", { name: label })).toBeVisible();
+
+    // Narrowing to the state that used to crash the page now narrows to the row in it.
+    await tabs.getByRole("link", { name: "Withdrawn" }).click();
+    await expect(page).toHaveURL(/status=withdrawn/);
+    await expect(page.getByRole("row").filter({ hasText: "Withdrawn" })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: "Cancelled" })).toHaveCount(0);
+  } finally {
+    await admin.from("leave_requests").delete().eq("user_id", userId);
+    await admin.from("profiles").delete().eq("id", userId);
+    await admin.auth.admin.deleteUser(userId);
+  }
+});

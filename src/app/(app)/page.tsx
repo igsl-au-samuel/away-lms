@@ -99,7 +99,10 @@ export default async function DashboardPage() {
                       : `${formatPlainDate(r.start_date)} – ${formatPlainDate(r.end_date)}`}
                   </span>
                   {countdown !== null && <span className="muted">{countdown}</span>}
-                  <StatusBadge status={r.status as "pending" | "approved"} />
+                  {/* The query above already narrows to pending and approved, so the old cast here was a
+                      second copy of that promise and the reason a fifth status could not be blamed on
+                      this page. The badge now takes the enum, and the filter stays the filter (#468). */}
+                  <StatusBadge status={r.status} />
                 </li>
               );
             })}
