@@ -797,6 +797,12 @@ One entry per session, appended by the `session-journal` skill. Raw transcripts
 - **No web-session-token test** (handling a token in a terminal isn't worth it). Instead: temporary `[mcp-timing]` logs in `handler.ts` with a per-isolate request counter, read in Observability, then removed. Caveat found while writing it: Workers' clock only advances on I/O, so the ms values can't show pure-CPU time; the counter (`seq`) is what lets cpuTimeMs be compared by isolate freshness.
 - **Demo logins stay on** for now (see the decision entry above); Sam must switch them off or change the demo password before real colleagues start.
 
+### Session 57 condition met — demo logins switched off · 2026-12-09
+- Sam used **Disable all demo logins** on `/admin/demo`. #476 had asked for a SQL runbook to do this by hand; reading the app first found the action already there, so no runbook was written and none was needed.
+- Measured on `/admin/users` afterwards: all six demo people — Casey Holt, Jordan Pike, Kai Leung, Mei Chan, Quinn Marsh, Rowan Ellis — carry both the **Demo** and **Inactive** badges and their action button reads **Reactivate**. Six is the whole of `DEMO_EMPLOYEES` in `src/server/demo/roster.ts`, so the switch covered every one of them and nothing was left on.
+- The time-boxed exception is closed. ADR 0004's Consequences bullet ("logins are switched off when not presenting") is honoured again as written, so the ADR itself is unchanged; `docs/ROADMAP.md` Phase 4 drops the step.
+- Still open from this session's list: human approval back on for `main`, and reading the `[mcp-timing]` logs so the counter can be removed.
+
 ## Session 58 — Demo prep, journey document, branch cleanup · 2026-10-20
 - **Where:** Claude Code (VS Code) · **Model/effort:** Sonnet 5.5 / medium
 - **Goal:** Get #260 through, prepare a casual manager demo for tomorrow, draft the journey document.
