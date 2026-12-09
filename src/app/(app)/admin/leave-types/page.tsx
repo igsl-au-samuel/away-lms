@@ -1,5 +1,6 @@
 import { InactiveBadge } from "../../../../components/badges";
 import { Forbidden } from "../../../../components/forbidden";
+import { ReadFailure } from "../../../../components/read-failure";
 import { createClient } from "../../../../lib/supabase/server";
 import { getAdminViewer } from "../../../../server/auth";
 import { LeaveTypeForm } from "./leave-type-form";
@@ -35,7 +36,7 @@ export default async function AdminLeaveTypesPage() {
           Leave types
         </h2>
         {error ? (
-          <p className="alert">We couldn’t load the leave types. Try again shortly.</p>
+          <ReadFailure what="load the leave types" href="/admin/leave-types" />
         ) : (
           <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
             {rows.map((t) => (

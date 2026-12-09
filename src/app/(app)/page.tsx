@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AllowanceLog, type AllowanceLogEntry } from "../../components/allowance-log";
 import { StatusBadge } from "../../components/badges";
 import { Balances } from "../../components/balances";
+import { ReadFailure } from "../../components/read-failure";
 import { daysUntilLabel, formatPlainDate, greeting, leaveYear, todayIn } from "../../lib/dates";
 import { createClient } from "../../lib/supabase/server";
 import { getRequestViewer } from "../../server/auth";
@@ -69,7 +70,7 @@ export default async function DashboardPage() {
           Balances for {year}
         </h2>
         {balances.error ? (
-          <p className="alert">We couldn’t load your balances. Try again shortly.</p>
+          <ReadFailure what="load your balances" href="/" />
         ) : (
           <Balances rows={balances.data ?? []} year={year} />
         )}
@@ -80,7 +81,7 @@ export default async function DashboardPage() {
           Upcoming leave
         </h2>
         {upcoming.error ? (
-          <p className="alert">We couldn’t load your upcoming leave. Try again shortly.</p>
+          <ReadFailure what="load your upcoming leave" href="/" />
         ) : (upcoming.data ?? []).length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             No upcoming leave.
@@ -111,7 +112,7 @@ export default async function DashboardPage() {
           Allowance changes
         </h2>
         {log.error ? (
-          <p className="alert">We couldn’t load your allowance changes. Try again shortly.</p>
+          <ReadFailure what="load your allowance changes" href="/" />
         ) : (
           <AllowanceLog entries={entries} timeZone={viewer.timezone} />
         )}

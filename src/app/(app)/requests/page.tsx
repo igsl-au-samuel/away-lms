@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "../../../components/badges";
 import { formatDays } from "../../../components/balances";
+import { ReadFailure } from "../../../components/read-failure";
 import { formatPlainDate } from "../../../lib/dates";
 import { createClient } from "../../../lib/supabase/server";
 import { getRequestViewer } from "../../../server/auth";
@@ -81,7 +82,7 @@ export default async function RequestsPage({ searchParams }: Props) {
           ))}
         </nav>
         {error ? (
-          <p className="alert">We couldn’t load your requests. Try again shortly.</p>
+          <ReadFailure what="load your requests" href={href(filter?.value ?? null)} />
         ) : (
           // Six columns do not fit a phone, so this div is a real scroll region at 390px, and a
           // scroll region with nothing focusable in it is unreachable by keyboard (A076, #438).

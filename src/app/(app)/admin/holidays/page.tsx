@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatPlainDate, leaveYear } from "../../../../lib/dates";
 import { createClient } from "../../../../lib/supabase/server";
 import { Forbidden } from "../../../../components/forbidden";
+import { ReadFailure } from "../../../../components/read-failure";
 import { getAdminViewer } from "../../../../server/auth";
 import { HOLIDAY_SOURCE, IMPORTABLE_REGIONS } from "../../../../server/holiday-import";
 import { HolidayForm, RegionForm, RemoveHolidayButton } from "./holiday-forms";
@@ -76,7 +77,7 @@ export default async function AdminHolidaysPage({ searchParams }: Props) {
         <HolidayForm key={`${region}-${year}`} region={region} year={year} />
 
         {error ? (
-          <p className="alert">We couldn’t load the holidays. Try again shortly.</p>
+          <ReadFailure what="load the holidays" href={href(region, year)} />
         ) : (holidays ?? []).length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             No public holidays for {regionName} in {year} yet.

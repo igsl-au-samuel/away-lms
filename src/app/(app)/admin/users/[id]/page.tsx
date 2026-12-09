@@ -6,6 +6,7 @@ import { DemoBadge, InactiveBadge } from "../../../../../components/badges";
 import { leaveYear } from "../../../../../lib/dates";
 import { createClient } from "../../../../../lib/supabase/server";
 import { Forbidden } from "../../../../../components/forbidden";
+import { ReadFailure } from "../../../../../components/read-failure";
 import { getAdminViewer } from "../../../../../server/auth";
 import { readAllowanceLog } from "../../../../../server/allowance-log";
 import { AllowanceForm } from "./allowance-form";
@@ -59,7 +60,7 @@ export default async function AdminUserPage({ params, searchParams }: Props) {
           </nav>
         </div>
         {balances.error ? (
-          <p className="alert">We couldn’t load the balances. Try again shortly.</p>
+          <ReadFailure what="load the balances" href={`/admin/users/${id}?year=${year}`} />
         ) : (
           <Balances rows={balances.data ?? []} year={year} />
         )}
@@ -77,7 +78,7 @@ export default async function AdminUserPage({ params, searchParams }: Props) {
           Allowance changes
         </h2>
         {log.error ? (
-          <p className="alert">We couldn’t load the allowance changes. Try again shortly.</p>
+          <ReadFailure what="load the allowance changes" href={`/admin/users/${id}?year=${year}`} />
         ) : (
           <AllowanceLog entries={entries} timeZone={viewer.timezone} />
         )}

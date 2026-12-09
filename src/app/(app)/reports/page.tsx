@@ -14,6 +14,7 @@
 // `docs/design/DIRECTION.md`, not something to settle inside a feature branch. `/history` is linked the
 // same way.
 import { Forbidden } from "../../../components/forbidden";
+import { ReadFailure } from "../../../components/read-failure";
 import { ReportTable } from "../../../components/report-table";
 import { leaveYear } from "../../../lib/dates";
 import { createClient } from "../../../lib/supabase/server";
@@ -95,9 +96,7 @@ export default async function ReportsPage({
           Utilisation for {year}
         </h2>
         {error !== null ? (
-          <p className="alert" role="alert">
-            We couldn’t load the report. <a href={retryHref}>Try again</a>
-          </p>
+          <ReadFailure what="load the report" href={retryHref} />
         ) : (
           <ReportTable rows={rows} year={year} />
         )}
