@@ -17,7 +17,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const { from, to } = monthDays(month);
 
   const supabase = await createClient();
-  const [calendar, profiles, holidays, regions] = await Promise.all([
+  const [calendar, profiles, holidays, regions, memberships] = await Promise.all([
     supabase.rpc("team_calendar", { p_from: from, p_to: to }),
     supabase.from("profiles").select("id, full_name, region_code, is_active, is_demo"),
     supabase
@@ -26,9 +26,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       .gte("holiday_date", from)
       .lte("holiday_date", to),
     supabase.from("holiday_regions").select("code, name").order("code"),
+    supabase.from("team_members").select("team_id, user_id"),
   ]);
 
-  const failed = calendar.error || profiles.error || holidays.error || regions.error;
+  const failed =
+    calendar.error || profiles.error || holidays.error || regions.error || memberships.error;
   const leave: CalendarLeave[] = (calendar.data ?? []).map((r) => ({
     request_id: r.request_id,
     user_id: r.user_id,
@@ -39,8 +41,17 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }));
 
   // Active people always; deactivated people only while they have leave in the month (US6-2).
+  // #483: the roster is the viewer's team(s) plus themselves, admins everyone. The RPC already
+  // scopes the leave, so anyone with a bar is someone the viewer may see.
   const withLeave = new Set(leave.map((l) => l.user_id));
-  const people = (profiles.data ?? []).filter((p) => p.is_active || withLeave.has(p.id));
+  const rows = memberships.data ?? [];
+  const myTeams = new Set(rows.filter((m) => m.user_id === viewer.id).map((m) => m.team_id));
+  const teammates = new Set(rows.filter((m) => myTeams.has(m.team_id)).map((m) => m.user_id));
+  const people = (profiles.data ?? []).filter(
+    (p) =>
+      (p.is_active || withLeave.has(p.id)) &&
+      (viewer.role === "admin" || p.id === viewer.id || teammates.has(p.id)),
+  );
 
   const label = monthFormat.format(new Date(`${month}-01T00:00:00Z`));
   const prev = shiftMonth(month, -1);
