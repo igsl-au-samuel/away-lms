@@ -225,9 +225,9 @@ begin
     ) as is_team_manager
   from public.profiles p
   where p.id in (
-    select id from private.choose_approver_ids(caller) where m = 'choose'
+    select c.aid from private.choose_approver_ids(caller) as c(aid) where m = 'choose'
     union all
-    select id from private.eligible_approver_ids(caller) where m <> 'choose'
+    select e.aid from private.eligible_approver_ids(caller) as e(aid) where m <> 'choose'
   )
   order by is_team_manager desc, p.full_name, p.id;
 end;
@@ -301,9 +301,9 @@ begin
     if p_approver_id = caller
        or not private.approver_reachable(p_approver_id, current_date)
        or p_approver_id not in (
-         select id from private.choose_approver_ids(caller) where m = 'choose'
+         select c.aid from private.choose_approver_ids(caller) as c(aid) where m = 'choose'
          union all
-         select id from private.eligible_approver_ids(caller) where m <> 'choose'
+         select e.aid from private.eligible_approver_ids(caller) as e(aid) where m <> 'choose'
        )
     then
       raise exception using errcode = 'P0001', message = 'invalid_approver',
