@@ -38,7 +38,7 @@ test("an admin creates a team, staffs it, renames it and deletes it", async ({ p
 
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: `Delete the team ${renamed}` }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Team deleted." })).toBeVisible();
+  // The card's disappearance is the confirmation: a success message inside it would unmount too.
   await expect(page.getByRole("region", { name: renamed })).toHaveCount(0);
 });
 

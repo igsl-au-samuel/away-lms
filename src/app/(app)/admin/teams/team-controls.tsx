@@ -62,7 +62,9 @@ export function DeleteTeamButton({ id, name }: { id: string; name: string }) {
       >
         Delete team
       </button>
-      <ResultMessage result={result} />
+      {/* Same shape as RemoveHolidayButton: on success the card unmounts, taking any success
+          message with it — the disappearance is the confirmation, so only failures render. */}
+      {result && !result.ok && <ResultMessage result={result} />}
     </>
   );
 }
@@ -150,7 +152,8 @@ export function MemberControls({
         Remove
       </button>
       <ResultMessage result={toggle.result} />
-      <ResultMessage result={remove.result} />
+      {/* The member's row unmounts on a successful removal, so only failures render here. */}
+      {remove.result && !remove.result.ok && <ResultMessage result={remove.result} />}
     </div>
   );
 }
