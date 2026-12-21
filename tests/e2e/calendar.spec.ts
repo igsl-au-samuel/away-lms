@@ -39,7 +39,9 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
     if (team.error) throw team.error;
     teamId = team.data.id;
     const members = await admin.from("team_members").insert([
-      { team_id: teamId, user_id: viewer.data.id },
+      // PostgREST pads keys missing from a batch with explicit nulls, which
+      // overrides the column default -- every row must carry is_manager.
+      { team_id: teamId, user_id: viewer.data.id, is_manager: false },
       { team_id: teamId, user_id: manager.data.id, is_manager: true },
     ]);
     if (members.error) throw members.error;
