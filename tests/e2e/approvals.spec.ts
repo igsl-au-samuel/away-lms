@@ -56,6 +56,7 @@ test("a manager approves an over-balance request and the employee sees it taken 
     await page.goto("/approvals");
     const queueRow = page.getByRole("row").filter({ hasText: name });
     await expect(queueRow).toHaveCount(1);
+    await expect(queueRow).toContainText(email); // two people can share a name (#486)
     await expect(queueRow).toContainText("Annual");
     await expect(queueRow).toContainText("Long trip");
     await expect(queueRow).toContainText(/over balance by 5 days/i);

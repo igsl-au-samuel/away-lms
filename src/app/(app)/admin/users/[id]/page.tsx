@@ -10,6 +10,7 @@ import { ReadFailure } from "../../../../../components/read-failure";
 import { getAdminViewer } from "../../../../../server/auth";
 import { readAllowanceLog } from "../../../../../server/allowance-log";
 import { AllowanceForm } from "./allowance-form";
+import { ApproverForm } from "./approver-form";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ year?: string }> };
 
@@ -26,11 +27,23 @@ export default async function AdminUserPage({ params, searchParams }: Props) {
   const year = Number.isInteger(asked) && asked >= current - 5 && asked <= current + 5 ? asked : current;
 
   const supabase = await createClient();
-  const [person, balances, types, log] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, role, region_code, is_active, is_demo").eq("id", id).maybeSingle(),
+  const [person, balances, types, log, approvers] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, role, region_code, is_active, is_demo, approver_mode, default_approver_id")
+      .eq("id", id)
+      .maybeSingle(),
     supabase.rpc("get_balances", { p_user_id: id, p_year: year }),
     supabase.from("leave_types").select("id, name, default_allowance").eq("is_capped", true).eq("is_active", true).order("sort_order"),
     readAllowanceLog(supabase, { subjectIds: [id], includeDefaults: true, limit: 50 }),
+    // Inactive approvers stay listed so a stale default still shows as itself; the RPC refuses
+    // saving one, and the option says why it is there.
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, is_active")
+      .in("role", ["manager", "admin"])
+      .neq("id", id)
+      .order("full_name"),
   ]);
   if (!person.data) notFound();
   const p = person.data;
@@ -71,6 +84,22 @@ export default async function AdminUserPage({ params, searchParams }: Props) {
           Change an allowance
         </h2>
         <AllowanceForm userId={id} year={year} types={types.data ?? []} />
+      </section>
+
+      <section className="card stack" aria-labelledby="routing-heading">
+        <h2 id="routing-heading" style={{ margin: 0, fontSize: 20 }}>
+          Approval routing
+        </h2>
+        {approvers.error ? (
+          <ReadFailure what="load the approvers, so routing can't be changed" href={`/admin/users/${id}?year=${year}`} />
+        ) : (
+          <ApproverForm
+            userId={id}
+            mode={p.approver_mode}
+            defaultApproverId={p.default_approver_id}
+            candidates={approvers.data ?? []}
+          />
+        )}
       </section>
 
       <section className="card stack" aria-labelledby="log-heading">

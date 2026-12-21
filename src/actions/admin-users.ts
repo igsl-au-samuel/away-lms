@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { toActionResult, type ActionResult } from "../lib/errors";
-import { inviteUserSchema, setUserActiveSchema, updateUserSchema } from "../lib/schemas";
+import { inviteUserSchema, setApproverSchema, setUserActiveSchema, updateUserSchema } from "../lib/schemas";
 import { adminClients, invalid, notAllowed } from "../server/admin-action";
 import * as users from "../server/admin-users";
 
@@ -41,5 +41,24 @@ export async function updateUser(input: unknown): Promise<ActionResult<null>> {
   });
   if (res.error) return toActionResult(res);
   revalidatePath("/admin/users");
+  return { ok: true, data: null };
+}
+
+/** Approver mode and default approver (#486). admin_set_approver validates the pick server-side. */
+export async function setApprover(input: unknown): Promise<ActionResult<null>> {
+  const c = await adminClients();
+  if (!c) return notAllowed();
+  const parsed = setApproverSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
+  const { id, mode, approver_id } = parsed.data;
+  const res = await c.user.rpc("admin_set_approver", {
+    p_user_id: id,
+    p_mode: mode,
+    // Omitted rather than null: PostgREST then takes the function's own default.
+    ...(approver_id ? { p_approver_id: approver_id } : {}),
+  });
+  if (res.error) return toActionResult(res);
+  revalidatePath(`/admin/users/${id}`);
+  revalidatePath("/admin/approvers");
   return { ok: true, data: null };
 }

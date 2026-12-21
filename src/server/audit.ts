@@ -140,6 +140,9 @@ export function describeEntry(entry: AuditEntry): string {
     case "user_active_changed":
       body = `${actor} changed ${who} active status`;
       break;
+    case "approver_changed":
+      body = `${actor} changed ${who} approval routing`;
+      break;
     case "leave_type_default_changed":
       body = `${actor} changed the ${typeName ?? "leave type"} default`;
       break;
@@ -167,8 +170,9 @@ export function describeEntry(entry: AuditEntry): string {
         : `${actor} removed ${entry.subject_name ?? "someone"} as a manager of the team ${asString(context?.team_name) ?? "unknown"}`;
       break;
     // `audit_log_action_known` (20261116062027_audit_log.sql, extended by
-    // 20261126100200_withdraw_cancel_audit.sql and 20261210120000_teams_scoped_visibility.sql)
-    // is a check constraint, so a row can only hold one of the twenty-one above. This arm is for
+    // 20261126100200_withdraw_cancel_audit.sql, 20261210120000_teams_scoped_visibility.sql and
+    // 20261221120000_approver_routing.sql)
+    // is a check constraint, so a row can only hold one of the twenty-two above. This arm is for
     // the shape of the type, and for the day the constraint and this switch are edited apart.
     default:
       body = `${actor} changed ${entry.entity.replace(/_/g, " ")}`;
@@ -190,6 +194,8 @@ const FIELD_ORDER = [
   "default_allowance",
   "is_capped",
   "is_manager",
+  "approver_mode",
+  "default_approver_id",
   "name",
   "sort_order",
 ] as const;
@@ -204,6 +210,8 @@ const FIELD_WORDS: Record<string, string> = {
   default_allowance: "default allowance",
   is_capped: "capped",
   is_manager: "team manager",
+  approver_mode: "approver mode",
+  default_approver_id: "default approver",
   name: "name",
   sort_order: "order",
 };
@@ -335,7 +343,7 @@ function toEntry(r: AuditRow): AuditEntry {
 // belongs to `/history` (A059), so wanting a bigger page is one more click rather than a number
 // typed into the address bar — and `audit_search`'s own cap of 100 is the backstop either way.
 
-/** The twenty-one actions `audit_log_action_known` lets a row carry. Exported because A071's filter
+/** The twenty-two actions `audit_log_action_known` lets a row carry. Exported because A071's filter
  * bar renders exactly these: a list the screen invents and a check constraint that refuses them are
  * two things that drift apart, and the constraint is the one that is right. */
 export const AUDIT_ACTIONS = [
@@ -352,6 +360,7 @@ export const AUDIT_ACTIONS = [
   "user_role_changed",
   "user_region_changed",
   "user_active_changed",
+  "approver_changed",
   "leave_type_default_changed",
   "leave_type_changed",
   "team_created",
