@@ -190,7 +190,8 @@ test("the team switcher narrows the calendar to one team and survives month navi
     await expect(page.getByRole("row").filter({ hasText: nameA })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(1);
 
-    await page.getByLabel("Team").selectOption({ label: teamA });
+    // exact: the grid's scroller is aria-labelled "Team calendar, scrolls sideways".
+    await page.getByLabel("Team", { exact: true }).selectOption({ label: teamA });
     await expect(page).toHaveURL(/team=/);
     await expect(page.getByRole("row").filter({ hasText: nameA })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(0);
@@ -203,7 +204,7 @@ test("the team switcher narrows the calendar to one team and survives month navi
     await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(0);
 
     // Back to the union of the viewer's teams.
-    await page.getByLabel("Team").selectOption({ label: "All teams" });
+    await page.getByLabel("Team", { exact: true }).selectOption({ label: "All teams" });
     await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(1);
   } finally {
     for (const id of userIds) await admin.auth.admin.deleteUser(id);

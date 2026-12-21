@@ -23,7 +23,11 @@ test("an admin creates a team, staffs it, renames it and deletes it", async ({ p
   await expect(team.getByRole("status").filter({ hasText: "Member added." })).toBeVisible();
   await expect(team.getByText(member)).toBeVisible();
 
-  await team.getByRole("checkbox", { name: `Team manager: ${member}` }).check();
+  // The checkbox is controlled by the server's row: it only flips once the action round trip
+  // revalidates the page, so `.check()` (which asserts state immediately) cannot work here.
+  const managerToggle = team.getByRole("checkbox", { name: `Team manager: ${member}` });
+  await managerToggle.click();
+  await expect(managerToggle).toBeChecked();
   await expect(team.getByRole("status").filter({ hasText: "Manager added." })).toBeVisible();
 
   await team.getByText("Rename or delete").click();
