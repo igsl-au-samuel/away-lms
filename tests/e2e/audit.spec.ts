@@ -408,6 +408,9 @@ test.describe("the admin Audit page", () => {
       await login(SEEDED.admin);
       const filters = query({ person: person.id });
       await page.goto(`${AUDIT.page}?${filters}`);
+      // Wait for the table to stream in before counting: a bare .count() right after goto read 0
+      // on a loaded runner while the rows were still on their way.
+      await expect(entryRows(page)).toHaveCount(3);
       const rows = await entryRows(page).count();
       expect(rows, "filtered rows on the page").toBe(3);
 

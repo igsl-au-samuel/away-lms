@@ -134,6 +134,7 @@ test("the admin pages are usable at 390 px with no page-level horizontal scroll"
   for (const { path, heading } of [
     { path: "/admin/users", heading: "Users" },
     { path: "/admin/teams", heading: "Teams" },
+    { path: "/admin/approvers", heading: "Approvers" },
     { path: "/admin/audit", heading: "Audit" },
     { path: "/admin/demo", heading: "Demo data" },
   ]) {

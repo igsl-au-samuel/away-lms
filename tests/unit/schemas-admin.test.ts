@@ -9,6 +9,7 @@ import {
   removeTeamMemberSchema,
   renameTeamSchema,
   setAllowanceSchema,
+  setApproverSchema,
   setTeamMemberSchema,
   teamNameSchema,
   updateUserSchema,
@@ -26,6 +27,22 @@ describe("updateUserSchema", () => {
     expect(updateUserSchema.safeParse({ ...valid, role: "owner" }).success).toBe(false);
     expect(updateUserSchema.safeParse({ ...valid, region_code: "nsw" }).success).toBe(false);
     expect(updateUserSchema.safeParse({ ...valid, id: "nope" }).success).toBe(false);
+  });
+});
+
+describe("setApproverSchema (#486)", () => {
+  const valid = { id: uuid, mode: "default", approver_id: uuid };
+  it("accepts the three modes, with a uuid default or none", () => {
+    for (const mode of ["default", "choose", "show_all"]) {
+      expect(setApproverSchema.safeParse({ ...valid, mode }).success).toBe(true);
+    }
+    expect(setApproverSchema.safeParse({ ...valid, approver_id: null }).success).toBe(true);
+  });
+  it("rejects an unknown mode, a malformed id and a missing approver_id key", () => {
+    expect(setApproverSchema.safeParse({ ...valid, mode: "auto" }).success).toBe(false);
+    expect(setApproverSchema.safeParse({ ...valid, id: "nope" }).success).toBe(false);
+    expect(setApproverSchema.safeParse({ ...valid, approver_id: "nope" }).success).toBe(false);
+    expect(setApproverSchema.safeParse({ id: uuid, mode: "default" }).success).toBe(false);
   });
 });
 

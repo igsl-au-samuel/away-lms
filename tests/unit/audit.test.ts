@@ -197,6 +197,13 @@ const ACTIVE_CHANGED = entry({
   after: { is_active: true },
   context: null,
 });
+const APPROVER_CHANGED = entry({
+  action: "approver_changed",
+  entity: "user",
+  before: { approver_mode: "default", default_approver_id: null },
+  after: { approver_mode: "choose", default_approver_id: "00000000-0000-4000-8000-000000000002" },
+  context: null,
+});
 const DEFAULT_CHANGED = entry({
   action: "leave_type_default_changed",
   entity: "leave_type",
@@ -286,6 +293,7 @@ describe("audit entry formatting (A053)", () => {
       ["user_role_changed", ROLE_CHANGED, "Sam Manager changed Alex Employee's role."],
       ["user_region_changed", REGION_CHANGED, "Sam Manager changed Alex Employee's region."],
       ["user_active_changed", ACTIVE_CHANGED, "Sam Manager changed Alex Employee's active status."],
+      ["approver_changed", APPROVER_CHANGED, "Sam Manager changed Alex Employee's approval routing."],
       ["leave_type_default_changed", DEFAULT_CHANGED, "Sam Manager changed the Annual leave default."],
       ["leave_type_changed", TYPE_CHANGED, "Sam Manager changed the Annual leave settings."],
       ["team_created", TEAM_CREATED, "Sam Manager created the team Alpha."],
@@ -299,22 +307,23 @@ describe("audit entry formatting (A053)", () => {
       expect(describeEntry(fixture)).toBe(expected);
     });
 
-    it("covers all twenty-one actions the table allows, so a new one cannot slip past unworded", async () => {
+    it("covers all twenty-two actions the table allows, so a new one cannot slip past unworded", async () => {
       const { describeEntry } = await helpers();
       const actions = [
         "request_submitted", "request_approved", "request_declined", "request_withdrawn",
         "cancellation_requested", "cancellation_approved", "cancellation_declined",
         "allowance_set", "allowance_removed",
         "user_created", "user_role_changed", "user_region_changed", "user_active_changed",
+        "approver_changed",
         "leave_type_default_changed", "leave_type_changed",
         "team_created", "team_changed", "team_deleted",
         "team_member_added", "team_member_removed", "team_manager_changed",
       ];
       const sentences = actions.map((action) => describeEntry(entry({ action })));
-      expect(sentences).toHaveLength(21);
+      expect(sentences).toHaveLength(22);
       // An unworded action would fall through to something generic; every one of these has to
       // name an actor, and no two may read alike.
-      expect(new Set(sentences).size).toBe(21);
+      expect(new Set(sentences).size).toBe(22);
       for (const sentence of sentences) expect(sentence.startsWith("Sam Manager ")).toBe(true);
     });
 
@@ -620,9 +629,9 @@ describe("audit filters (A066)", () => {
 
     it("rejects an action the database would refuse to store", async () => {
       const { parseFilters, AUDIT_ACTIONS } = await import("../../src/server/audit");
-      // `audit_log_action_known` is a check constraint over twenty-one names, so anything else is a
+      // `audit_log_action_known` is a check constraint over twenty-two names, so anything else is a
       // filter that can only ever return nothing — worse than no filter at all.
-      expect(AUDIT_ACTIONS).toHaveLength(21);
+      expect(AUDIT_ACTIONS).toHaveLength(22);
       const q = parseFilters({ action: "request_deleted" }, BRISBANE);
       expect(q.rejected).toEqual(["action"]);
       expect(q.filters.action).toBeNull();
@@ -682,11 +691,11 @@ describe("audit filters (A066)", () => {
       expect(q.filters.person).toBe(PERSON);
     });
 
-    it("lists the twenty-one actions the filter bar renders", async () => {
+    it("lists the twenty-two actions the filter bar renders", async () => {
       const { AUDIT_ACTIONS } = await import("../../src/server/audit");
       // The count is the link to the constraint; the words are what A071's select will show, and an
       // option the database never writes is a filter that always answers "nothing".
-      expect(new Set(AUDIT_ACTIONS).size).toBe(21);
+      expect(new Set(AUDIT_ACTIONS).size).toBe(22);
       expect(AUDIT_ACTIONS).toContain("leave_type_default_changed");
       expect(AUDIT_ACTIONS).toContain("request_declined");
       expect(AUDIT_ACTIONS).toContain("request_withdrawn");

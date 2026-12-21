@@ -29,7 +29,7 @@ const REACHABLE: Reachable[] = [
   { who: SEEDED.manager, paths: ["/approvals", "/history", "/reports"] },
   {
     who: SEEDED.admin,
-    paths: ["/admin/users", "/admin/teams", "/admin/holidays", "/admin/leave-types", "/admin/audit", "/admin/demo", "/history"],
+    paths: ["/admin/users", "/admin/teams", "/admin/approvers", "/admin/holidays", "/admin/leave-types", "/admin/audit", "/admin/demo", "/history"],
     detailFrom: "/admin/users",
   },
 ];

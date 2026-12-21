@@ -16,6 +16,7 @@ const LOG_PER_PERSON = 10;
 type QueueRow = {
   id: string;
   requester_name: string;
+  requester_email: string;
   requester_is_demo: boolean;
   leave_type_name: string;
   is_capped: boolean;
@@ -107,6 +108,8 @@ function QueueRows({ row: r, log, timeZone }: { row: QueueRow; log: AllowanceLog
           <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
             {r.requester_name}
             {r.requester_is_demo && <DemoBadge />}
+            {/* Two people can share a name; the email is what tells them apart (#486). */}
+            <span className="muted">{r.requester_email}</span>
           </span>
         </td>
         <td>{r.leave_type_name}</td>

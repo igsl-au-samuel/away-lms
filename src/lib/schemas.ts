@@ -30,6 +30,12 @@ export const setUserActiveSchema = z.object({
   active: z.boolean(),
 });
 
+export const setApproverSchema = z.object({
+  id: z.uuid(),
+  mode: z.enum(["default", "choose", "show_all"]),
+  approver_id: z.uuid().nullable(),
+});
+
 export const leaveRequestSchema = z.object({
   leave_type_id: z.uuid(),
   start_date: z.iso.date(),
