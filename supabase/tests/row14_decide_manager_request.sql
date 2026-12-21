@@ -2,7 +2,7 @@
 -- Admin can decide; the manager deciding their own gets own_request. #486: an
 -- unrouted request falls to the net, so another manager may decide it too.
 begin;
-select plan(9);
+select plan(8);
 
 select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'NSW') as mgr \gset

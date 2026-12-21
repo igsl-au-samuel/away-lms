@@ -112,7 +112,11 @@ stable
 security definer
 set search_path = ''
 as $$
-  select p_caller_role in ('manager', 'admin')
+  -- coalesce: with a null approver the equality is null, and null OR false is
+  -- null -- which IF NOT would let through. The queue's WHERE already treats
+  -- null as false; this keeps decide and the queue answering the same thing.
+  select coalesce(
+    p_caller_role in ('manager', 'admin')
     and p_requester <> p_caller
     and (
       -- The routed approver decides, wherever they sit.
@@ -133,7 +137,9 @@ as $$
         (p_approver is null or not private.approver_reachable(p_approver, current_date))
         and p_caller in (select private.eligible_approver_ids(p_requester))
       )
-    );
+    ),
+    false
+  );
 $$;
 
 -- --------------------------------------------------------------------- 3. routing reads
@@ -285,19 +291,10 @@ begin
       end;
   end if;
 
-  -- Routing: default/choose go to the default approver while they are still
-  -- eligible today; otherwise the requester picks (show_all always picks).
-  if m in ('default', 'choose') and d is not null
-     and d in (select private.eligible_approver_ids(caller)) then
-    approver := d;
-  elsif p_approver_id is null then
-    -- No pick: refuse while anyone is eligible (the form shows the picker);
-    -- allow the stranded submit when nobody is -- the gap screen owns it.
-    if exists (select 1 from private.eligible_approver_ids(caller)) then
-      raise exception using errcode = 'P0001', message = 'approver_needed',
-        detail = 'Choose who should approve this request.';
-    end if;
-  else
+  -- Routing: an explicit pick wins (the requester named someone); otherwise
+  -- default/choose go to the default approver while they are still eligible
+  -- today; show_all always picks.
+  if p_approver_id is not null then
     if p_approver_id = caller
        or not private.approver_reachable(p_approver_id, current_date)
        or p_approver_id not in (
@@ -310,6 +307,17 @@ begin
         detail = 'That person cannot approve this request.';
     end if;
     approver := p_approver_id;
+  elsif m in ('default', 'choose') and d is not null
+     and d in (select private.eligible_approver_ids(caller)) then
+    approver := d;
+  else
+    -- No pick and no usable default: refuse while anyone is eligible (the
+    -- form shows the picker); allow the stranded submit when nobody is --
+    -- the gap screen owns it.
+    if exists (select 1 from private.eligible_approver_ids(caller)) then
+      raise exception using errcode = 'P0001', message = 'approver_needed',
+        detail = 'Choose who should approve this request.';
+    end if;
   end if;
 
   days := private.count_working_days(user_region, p_start, p_end);
@@ -320,7 +328,7 @@ begin
       (user_id, leave_type_id, start_date, end_date, region_code, working_days, over_balance_days, note, approver_id)
     values
       (caller, p_leave_type_id, p_start, p_end, user_region, days,
-       nullif(greatest(days - available, 0), 0), p_note, approver)
+       nullif(least(days, greatest(days - available, 0)), 0), p_note, approver)
     returning * into result;
   exception when exclusion_violation then
     raise exception using errcode = 'P0001', message = 'overlap',

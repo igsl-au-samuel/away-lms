@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSessionProvider } from "../../mcp/src/session";
 import { loadViewer, type Session } from "../../src/server/mcp/session";
 import { createLmsServer, type GetSession } from "../../src/server/mcp/tools";
-import { cleanupTeams, cleanupUsers, createTestTeam, createTestUser, signedInClient, type TestUser } from "./helpers";
+import { cleanupTeams, cleanupUsers, createTestTeam, createTestUser, setDefaultApprover, signedInClient, type TestUser } from "./helpers";
 
 type Call = (name: string, args?: Record<string, unknown>) => Promise<CallToolResult>;
 const clients: Client[] = [];
@@ -37,6 +37,11 @@ let asManager: Call;
 beforeAll(async () => {
   employee = await createTestUser("employee");
   manager = await createTestUser("manager");
+  // #486: submits without a pick need a default approver. The manager's own
+  // submissions route to an admin, so the own-request refusal stays reachable.
+  const admin = await createTestUser("admin");
+  await setDefaultApprover(employee.id, manager.id);
+  await setDefaultApprover(manager.id, admin.id);
   // The calendar assertions below need the two in one team (#483).
   await createTestTeam([employee, manager]);
   asEmployee = await connectAs(employee);

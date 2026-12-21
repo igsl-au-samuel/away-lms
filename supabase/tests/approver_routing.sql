@@ -200,9 +200,13 @@ select is(
   :'mt1',
   'decide: a team manager decides a teammate''s request routed elsewhere'
 );
-select tests.as_authenticated(:'emp');
+-- An employee hits the role guard before own_request; the own-request rule is
+-- for approvers, so the admin decides their own pending request from test 17.
+select tests.reset_role();
+select id from public.leave_requests where user_id = :'adm' and start_date = '2027-03-01' \gset own_
+select tests.as_authenticated(:'adm');
 select throws_ok(
-  format('select public.decide_leave_request(%L, %L, %L)', :'r3_id', 'approved', null),
+  format('select public.decide_leave_request(%L, %L, %L)', :'own_id', 'approved', null),
   'P0001', 'own_request', 'decide: own request is still refused'
 );
 
@@ -303,8 +307,8 @@ select is(
 );
 select is(
   (select reason from public.admin_approver_gaps() where id = :'loner'),
-  'no_approver',
-  'gaps: a person with nobody to route to is no_approver'
+  'no_default',
+  'gaps: with only admins left, a choose-mode person with no default is still listed'
 );
 select is(
   (select count(*)::int from public.admin_approver_gaps() where id = :'emp'),
