@@ -27,16 +27,23 @@ const data = <T>(res: CallToolResult) => res.structuredContent as T;
 
 let employee: TestUser;
 let manager: TestUser;
+let admin: TestUser;
+let orphan: TestUser;
 let asEmployee: Call;
 let asManager: Call;
+let asOrphan: Call;
 
 beforeAll(async () => {
   employee = await createTestUser("employee");
   manager = await createTestUser("manager");
+  admin = await createTestUser("admin");
+  // No default: a preview without a pick must not hand out a token (#486).
+  orphan = await createTestUser("employee");
   // #486: the tool submits without a pick, so the employee needs a default.
   await setDefaultApprover(employee.id, manager.id);
   asEmployee = await connectAs(employee, true);
   asManager = await connectAs(manager, true);
+  asOrphan = await connectAs(orphan, true);
 });
 
 afterAll(async () => {
@@ -123,6 +130,40 @@ describe("write confirmations through the MCP server", () => {
   it("preview_decision on a request that isn't in the queue is not_found", async () => {
     const res = await asManager("preview_decision", { request_id: crypto.randomUUID(), outcome: "declined" });
     expect(text(res)).toMatch(/\(not_found\)$/);
+  });
+
+  it("the token binds the approver pick: a swapped, added or dropped pick is refused", async () => {
+    const pickRange = { leave_type: "Annual", start_date: "2027-03-15", end_date: "2027-03-16" };
+    const noPick = data<{ confirmation: string }>(await asEmployee("preview_leave", pickRange));
+    const withPick = data<{ confirmation: string }>(await asEmployee("preview_leave", { ...pickRange, approver: admin.email }));
+    expect(withPick.confirmation).toBeTruthy();
+
+    // A token previewed without a pick can't confirm a submit with one.
+    const added = await asEmployee("submit_leave", { ...pickRange, approver: admin.email, confirmation: noPick.confirmation });
+    expect(text(added)).toMatch(/\(confirmation_required\)$/);
+    // Nor can a picked token confirm a different pick, or a submit that drops the pick.
+    const swapped = await asEmployee("submit_leave", { ...pickRange, approver: manager.email, confirmation: withPick.confirmation });
+    expect(text(swapped)).toMatch(/\(confirmation_required\)$/);
+    const dropped = await asEmployee("submit_leave", { ...pickRange, confirmation: withPick.confirmation });
+    expect(text(dropped)).toMatch(/\(confirmation_required\)$/);
+
+    const res = await asEmployee("submit_leave", { ...pickRange, approver: admin.email, confirmation: withPick.confirmation });
+    expect(res.isError).toBeFalsy();
+    expect(data(res)).toMatchObject({ request: { approver_id: admin.id, status: "pending" } });
+  });
+
+  it("a pick-required preview gives no token until an approver is picked", async () => {
+    const range = { leave_type: "Annual", start_date: "2027-03-22", end_date: "2027-03-23" };
+    const noPick = await asOrphan("preview_leave", range);
+    expect(noPick.isError).toBeFalsy();
+    expect(text(noPick)).toContain("An approver must be picked.");
+    expect(data(noPick)).not.toHaveProperty("confirmation");
+
+    const withPick = data<{ confirmation: string }>(await asOrphan("preview_leave", { ...range, approver: manager.email }));
+    expect(withPick.confirmation).toBeTruthy();
+    const res = await asOrphan("submit_leave", { ...range, approver: manager.email, confirmation: withPick.confirmation });
+    expect(res.isError).toBeFalsy();
+    expect(data(res)).toMatchObject({ request: { approver_id: manager.id, status: "pending" } });
   });
 
   it("with confirmations off, writes work without a token and previews return none", async () => {
