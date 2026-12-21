@@ -32,7 +32,9 @@ export function ApproverForm({ userId, mode, defaultApproverId, candidates }: Pr
       <div className="inline-form">
         <label className="field">
           Approver mode
-          <select className="input" name="mode" defaultValue={mode}>
+          {/* aria-label because a wrapping label's text includes the option text, so an exact
+              getByLabel on the visible words alone never matches (the request-form precedent). */}
+          <select className="input" name="mode" aria-label="Approver mode" defaultValue={mode}>
             <option value="default">Use their default approver</option>
             <option value="choose">Pick from their team managers and admins</option>
             <option value="show_all">Pick from every manager and admin</option>
@@ -40,7 +42,7 @@ export function ApproverForm({ userId, mode, defaultApproverId, candidates }: Pr
         </label>
         <label className="field">
           Default approver
-          <select className="input" name="approver_id" defaultValue={defaultApproverId ?? ""}>
+          <select className="input" name="approver_id" aria-label="Default approver" defaultValue={defaultApproverId ?? ""}>
             <option value="">None</option>
             {candidates.map((c) => (
               <option key={c.id} value={c.id}>
