@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/admin/users", label: "Users" },
+  { href: "/admin/teams", label: "Teams" },
   { href: "/admin/leave-types", label: "Leave types" },
   { href: "/admin/holidays", label: "Holidays" },
   // Audit sits with the things an admin reviews, not with the thing that rewrites the database: Demo

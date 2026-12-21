@@ -129,3 +129,85 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
     if (teamId) await admin.from("teams").delete().eq("id", teamId);
   }
 });
+
+test("the team switcher narrows the calendar to one team and survives month navigation", async ({ page }) => {
+  const admin = adminClient();
+  const stamp = Date.now();
+  const teamA = `Switch A ${stamp}`;
+  const teamB = `Switch B ${stamp}`;
+  const nameA = `Ada Alpha ${stamp}`;
+  const nameB = `Ben Beta ${stamp}`;
+  const userIds: string[] = [];
+  const teamIds: string[] = [];
+
+  try {
+    const viewer = await admin.from("profiles").select("id").eq("email", SEEDED.employee1.email).single();
+    if (viewer.error) throw viewer.error;
+    const annual = await admin.from("leave_types").select("id").eq("name", "Annual").single();
+    if (annual.error) throw annual.error;
+
+    for (const name of [teamA, teamB]) {
+      const team = await admin.from("teams").insert({ name }).select("id").single();
+      if (team.error) throw team.error;
+      teamIds.push(team.data.id);
+      const member = await admin
+        .from("team_members")
+        .insert({ team_id: team.data.id, user_id: viewer.data.id, is_manager: false });
+      if (member.error) throw member.error;
+    }
+
+    for (const [i, p] of [{ name: nameA, team: teamIds[0] }, { name: nameB, team: teamIds[1] }].entries()) {
+      const email = `switcher-${i}-${stamp}@away.test`;
+      const created = await admin.auth.admin.createUser({ email, password: e2ePassword(), email_confirm: true });
+      if (created.error) throw created.error;
+      const id = created.data.user.id;
+      userIds.push(id);
+      const profile = await admin.from("profiles").insert({
+        id,
+        email,
+        full_name: p.name,
+        role: "employee",
+        region_code: "QLD",
+        timezone: "Australia/Brisbane",
+      });
+      if (profile.error) throw profile.error;
+      const member = await admin.from("team_members").insert({ team_id: p.team, user_id: id, is_manager: false });
+      if (member.error) throw member.error;
+      const request = await admin.from("leave_requests").insert({
+        user_id: id,
+        leave_type_id: annual.data.id,
+        start_date: `${MONTH}-07`,
+        end_date: `${MONTH}-08`,
+        region_code: "QLD",
+        working_days: 2,
+        status: "pending",
+      });
+      if (request.error) throw request.error;
+    }
+
+    await loginAs(page, SEEDED.employee1);
+    await page.goto(`/calendar?month=${MONTH}`);
+    await expect(page.getByRole("row").filter({ hasText: nameA })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(1);
+
+    // exact: the grid's scroller is aria-labelled "Team calendar, scrolls sideways".
+    await page.getByLabel("Team", { exact: true }).selectOption({ label: teamA });
+    await expect(page).toHaveURL(/team=/);
+    await expect(page.getByRole("row").filter({ hasText: nameA })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(0);
+
+    // Month navigation keeps the chosen team.
+    await page.getByRole("link", { name: /Next/ }).click();
+    await expect(page).toHaveURL(/month=2027-01&team=/);
+    await page.getByRole("link", { name: /Previous/ }).click();
+    await expect(page.getByRole("row").filter({ hasText: nameA })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(0);
+
+    // Back to the union of the viewer's teams.
+    await page.getByLabel("Team", { exact: true }).selectOption({ label: "All teams" });
+    await expect(page.getByRole("row").filter({ hasText: nameB })).toHaveCount(1);
+  } finally {
+    for (const id of userIds) await admin.auth.admin.deleteUser(id);
+    for (const id of teamIds) await admin.from("teams").delete().eq("id", id);
+  }
+});

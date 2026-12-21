@@ -5,8 +5,8 @@ import { SEEDED, expect, test, type SeededUser } from "./fixtures";
 // One constant, and the substring is distinctive enough that no other message can satisfy it.
 const REFUSAL = "You don't have access to this page";
 
-/** The four admin tab pages; the detail route is listed separately because it needs an id. */
-const ADMIN_PAGES = ["/admin/users", "/admin/leave-types", "/admin/holidays", "/admin/demo"];
+/** The admin tab pages; the detail route is listed separately because it needs an id. */
+const ADMIN_PAGES = ["/admin/users", "/admin/teams", "/admin/leave-types", "/admin/holidays", "/admin/demo"];
 const ANY_ID = "00000000-0000-4000-8000-000000000001";
 const ADMIN_ALL = [...ADMIN_PAGES, `/admin/users/${ANY_ID}`];
 
