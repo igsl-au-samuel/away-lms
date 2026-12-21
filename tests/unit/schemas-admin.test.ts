@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   deleteHolidaySchema,
+  deleteTeamSchema,
   holidaySchema,
   leaveTypeSchema,
   loadDemoSchema,
   regionSchema,
+  removeTeamMemberSchema,
+  renameTeamSchema,
   setAllowanceSchema,
+  setTeamMemberSchema,
+  teamNameSchema,
   updateUserSchema,
 } from "../../src/lib/schemas";
 
@@ -95,5 +100,31 @@ describe("holidaySchema", () => {
   it("deleteHolidaySchema needs an id", () => {
     expect(deleteHolidaySchema.safeParse({ id: uuid }).success).toBe(true);
     expect(deleteHolidaySchema.safeParse({ id: "1" }).success).toBe(false);
+  });
+});
+
+describe("team schemas (#483)", () => {
+  it("teamNameSchema trims and bounds the name to the column's 80 characters", () => {
+    expect(teamNameSchema.safeParse({ name: "  Field ops  " }).data?.name).toBe("Field ops");
+    expect(teamNameSchema.safeParse({ name: "x".repeat(80) }).success).toBe(true);
+    expect(teamNameSchema.safeParse({ name: "   " }).success).toBe(false);
+    expect(teamNameSchema.safeParse({ name: "x".repeat(81) }).success).toBe(false);
+  });
+  it("renameTeamSchema and deleteTeamSchema need a uuid", () => {
+    expect(renameTeamSchema.safeParse({ id: uuid, name: "Field ops" }).success).toBe(true);
+    expect(renameTeamSchema.safeParse({ id: "nope", name: "Field ops" }).success).toBe(false);
+    expect(deleteTeamSchema.safeParse({ id: uuid }).success).toBe(true);
+    expect(deleteTeamSchema.safeParse({}).success).toBe(false);
+  });
+  it("setTeamMemberSchema needs both ids and a boolean flag", () => {
+    const valid = { team_id: uuid, user_id: uuid, is_manager: false };
+    expect(setTeamMemberSchema.safeParse(valid).success).toBe(true);
+    expect(setTeamMemberSchema.safeParse({ ...valid, is_manager: true }).success).toBe(true);
+    expect(setTeamMemberSchema.safeParse({ ...valid, is_manager: "yes" }).success).toBe(false);
+    expect(setTeamMemberSchema.safeParse({ ...valid, user_id: "nope" }).success).toBe(false);
+  });
+  it("removeTeamMemberSchema needs both ids", () => {
+    expect(removeTeamMemberSchema.safeParse({ team_id: uuid, user_id: uuid }).success).toBe(true);
+    expect(removeTeamMemberSchema.safeParse({ team_id: uuid }).success).toBe(false);
   });
 });

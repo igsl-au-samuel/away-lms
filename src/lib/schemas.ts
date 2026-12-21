@@ -108,6 +108,30 @@ export const deleteHolidaySchema = z.object({
   id: z.uuid(),
 });
 
+export const teamNameSchema = z.object({
+  name: z.string().trim().min(1, "Enter a team name.").max(80, "Keep the team name to 80 characters or fewer."),
+});
+
+export const renameTeamSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1, "Enter a team name.").max(80, "Keep the team name to 80 characters or fewer."),
+});
+
+export const deleteTeamSchema = z.object({
+  id: z.uuid(),
+});
+
+export const setTeamMemberSchema = z.object({
+  team_id: z.uuid(),
+  user_id: z.uuid(),
+  is_manager: z.boolean(),
+});
+
+export const removeTeamMemberSchema = z.object({
+  team_id: z.uuid(),
+  user_id: z.uuid(),
+});
+
 /**
  * An import asks for a region and a year, and nothing else: no holiday list crosses the boundary,
  * because `src/server/holiday-import.ts` re-reads the source when it writes. The year bound here is
