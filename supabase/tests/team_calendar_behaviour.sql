@@ -11,6 +11,16 @@ select tests.create_user('manager', 'NSW') as mgr \gset
 select tests.create_user('employee', 'QLD') as emp3 \gset
 select tests.create_user('employee', 'QLD') as emp4 \gset
 
+-- #483: one shared team, so the range/edge assertions still see every fixture
+-- row. The cross-team refusal is asserted in teams_scoped_visibility.sql.
+select tests.create_team('behaviour') as team \gset
+select tests.add_member(:'team', :'emp');
+select tests.add_member(:'team', :'emp2');
+select tests.add_member(:'team', :'gone');
+select tests.add_member(:'team', :'mgr', true);
+select tests.add_member(:'team', :'emp3');
+select tests.add_member(:'team', :'emp4');
+
 -- Range under test: 2026-09-10 .. 2026-09-20. r_edge_start ends on the first day, r_edge_end
 -- starts on the last day, r_gone spans the whole range, r_before and r_after miss it by a day.
 select tests.create_request(:'emp', '2026-09-14', '2026-09-15') as r_in \gset

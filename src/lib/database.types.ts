@@ -201,6 +201,46 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"team_members": {
+                  Row: {
+                    "created_at": string,"is_manager": boolean,"team_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"is_manager"?: boolean,"team_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"is_manager"?: boolean,"team_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_members_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"teams": {
+                  Row: {
+                    "created_at": string,"id": string,"is_demo": boolean,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 }
           }
           Views: {
@@ -222,6 +262,51 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "profiles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"admin_create_team":
+{ Args: { "p_name": string }; Returns: {
+              "created_at": string,
+"id": string,
+"is_demo": boolean,
+"name": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "teams"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"admin_delete_team":
+{ Args: { "p_team_id": string }; Returns: undefined
+                           },
+"admin_remove_team_member":
+{ Args: { "p_team_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"admin_rename_team":
+{ Args: { "p_name": string,"p_team_id": string }; Returns: {
+              "created_at": string,
+"id": string,
+"is_demo": boolean,
+"name": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "teams"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"admin_set_team_member":
+{ Args: { "p_is_manager": boolean,"p_team_id": string,"p_user_id": string }; Returns: {
+              "created_at": string,
+"is_manager": boolean,
+"team_id": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "team_members"
         isOneToOne: true
         isSetofReturn: false
       } },
@@ -455,8 +540,13 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"my_teams":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"is_manager": boolean,"name": string
+            }[]
+                           },
 "team_calendar":
-{ Args: { "p_from": string,"p_to": string }; Returns: {
+{ Args: { "p_from": string,"p_team"?: string | null,"p_to": string }; Returns: {
               "end_date": string,"full_name": string,"is_active": boolean,"is_demo": boolean,"leave_type_name": string,"region_code": string,"request_id": string,"start_date": string,"status": Database["public"]['Enums']["request_status"],"user_id": string
             }[]
                            },

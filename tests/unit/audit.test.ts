@@ -81,6 +81,13 @@ const LEAVE_TYPE_CONTEXT = {
   leave_type_name: "Annual leave",
 };
 
+// team context, as the teams and team_members triggers write it
+// (20261210120000_teams_scoped_visibility.sql): the team's own id and name, on every row.
+const TEAM_CONTEXT = {
+  team_id: "55555555-5555-5555-5555-555555555555",
+  team_name: "Alpha",
+};
+
 function entry(over: Partial<AuditEntry> = {}): AuditEntry {
   return {
     id: 1,
@@ -208,6 +215,57 @@ const TYPE_CHANGED = entry({
   after: { name: "Annual leave", sort_order: 2 },
   context: LEAVE_TYPE_CONTEXT,
 });
+// The #483 arms. A team row has no subject; a membership row's subject is the member, so the
+// change appears in that person's history too. `team_changed` names the OLD name from `before`,
+// because that is the team the reader knew; the context carries the new one.
+const TEAM_CREATED = entry({
+  action: "team_created",
+  entity: "team",
+  subject_id: null,
+  subject_name: null,
+  before: null,
+  after: { name: "Alpha" },
+  context: TEAM_CONTEXT,
+});
+const TEAM_RENAMED = entry({
+  action: "team_changed",
+  entity: "team",
+  subject_id: null,
+  subject_name: null,
+  before: { name: "Alpha" },
+  after: { name: "Alpha squad" },
+  context: { ...TEAM_CONTEXT, team_name: "Alpha squad" },
+});
+const TEAM_DELETED = entry({
+  action: "team_deleted",
+  entity: "team",
+  subject_id: null,
+  subject_name: null,
+  before: { name: "Alpha" },
+  after: null,
+  context: TEAM_CONTEXT,
+});
+const MEMBER_ADDED = entry({
+  action: "team_member_added",
+  entity: "team",
+  before: null,
+  after: { is_manager: false },
+  context: TEAM_CONTEXT,
+});
+const MEMBER_REMOVED = entry({
+  action: "team_member_removed",
+  entity: "team",
+  before: { is_manager: false },
+  after: null,
+  context: TEAM_CONTEXT,
+});
+const MANAGER_CHANGED = entry({
+  action: "team_manager_changed",
+  entity: "team",
+  before: { is_manager: false },
+  after: { is_manager: true },
+  context: TEAM_CONTEXT,
+});
 
 describe("audit entry formatting (A053)", () => {
   describe("describeEntry — one plain-language sentence per action (FR-023)", () => {
@@ -230,12 +288,18 @@ describe("audit entry formatting (A053)", () => {
       ["user_active_changed", ACTIVE_CHANGED, "Sam Manager changed Alex Employee's active status."],
       ["leave_type_default_changed", DEFAULT_CHANGED, "Sam Manager changed the Annual leave default."],
       ["leave_type_changed", TYPE_CHANGED, "Sam Manager changed the Annual leave settings."],
+      ["team_created", TEAM_CREATED, "Sam Manager created the team Alpha."],
+      ["team_changed", TEAM_RENAMED, "Sam Manager renamed the team Alpha."],
+      ["team_deleted", TEAM_DELETED, "Sam Manager deleted the team Alpha."],
+      ["team_member_added", MEMBER_ADDED, "Sam Manager added Alex Employee to the team Alpha."],
+      ["team_member_removed", MEMBER_REMOVED, "Sam Manager removed Alex Employee from the team Alpha."],
+      ["team_manager_changed", MANAGER_CHANGED, "Sam Manager made Alex Employee a manager of the team Alpha."],
     ] as const)(`%s`, async (_action, fixture, expected) => {
       const { describeEntry } = await helpers();
       expect(describeEntry(fixture)).toBe(expected);
     });
 
-    it("covers all fifteen actions the table allows, so a new one cannot slip past unworded", async () => {
+    it("covers all twenty-one actions the table allows, so a new one cannot slip past unworded", async () => {
       const { describeEntry } = await helpers();
       const actions = [
         "request_submitted", "request_approved", "request_declined", "request_withdrawn",
@@ -243,13 +307,21 @@ describe("audit entry formatting (A053)", () => {
         "allowance_set", "allowance_removed",
         "user_created", "user_role_changed", "user_region_changed", "user_active_changed",
         "leave_type_default_changed", "leave_type_changed",
+        "team_created", "team_changed", "team_deleted",
+        "team_member_added", "team_member_removed", "team_manager_changed",
       ];
       const sentences = actions.map((action) => describeEntry(entry({ action })));
-      expect(sentences).toHaveLength(15);
+      expect(sentences).toHaveLength(21);
       // An unworded action would fall through to something generic; every one of these has to
       // name an actor, and no two may read alike.
-      expect(new Set(sentences).size).toBe(15);
+      expect(new Set(sentences).size).toBe(21);
       for (const sentence of sentences) expect(sentence.startsWith("Sam Manager ")).toBe(true);
+    });
+
+    it("reads a demotion as taking the manager flag away, not as adding it", async () => {
+      const { describeEntry } = await helpers();
+      const demoted = entry({ ...MANAGER_CHANGED, before: { is_manager: true }, after: { is_manager: false } });
+      expect(describeEntry(demoted)).toBe("Sam Manager removed Alex Employee as a manager of the team Alpha.");
     });
 
     it("names the requester as the actor for a submission, because it was them", async () => {
@@ -548,9 +620,9 @@ describe("audit filters (A066)", () => {
 
     it("rejects an action the database would refuse to store", async () => {
       const { parseFilters, AUDIT_ACTIONS } = await import("../../src/server/audit");
-      // `audit_log_action_known` is a check constraint over fifteen names, so anything else is a
+      // `audit_log_action_known` is a check constraint over twenty-one names, so anything else is a
       // filter that can only ever return nothing — worse than no filter at all.
-      expect(AUDIT_ACTIONS).toHaveLength(15);
+      expect(AUDIT_ACTIONS).toHaveLength(21);
       const q = parseFilters({ action: "request_deleted" }, BRISBANE);
       expect(q.rejected).toEqual(["action"]);
       expect(q.filters.action).toBeNull();
@@ -558,7 +630,7 @@ describe("audit filters (A066)", () => {
 
     it("rejects an entity and a role outside the columns' own domains", async () => {
       const { parseFilters, AUDIT_ENTITIES } = await import("../../src/server/audit");
-      expect(AUDIT_ENTITIES).toEqual(["leave_request", "user", "allowance", "leave_type"]);
+      expect(AUDIT_ENTITIES).toEqual(["leave_request", "user", "allowance", "leave_type", "team"]);
       const q = parseFilters({ entity: "payroll", role: "director" }, BRISBANE);
       expect(q.rejected).toEqual(["entity", "role"]);
       expect(q.filters.entity).toBeNull();
@@ -610,15 +682,16 @@ describe("audit filters (A066)", () => {
       expect(q.filters.person).toBe(PERSON);
     });
 
-    it("lists the fifteen actions the filter bar renders", async () => {
+    it("lists the twenty-one actions the filter bar renders", async () => {
       const { AUDIT_ACTIONS } = await import("../../src/server/audit");
       // The count is the link to the constraint; the words are what A071's select will show, and an
       // option the database never writes is a filter that always answers "nothing".
-      expect(new Set(AUDIT_ACTIONS).size).toBe(15);
+      expect(new Set(AUDIT_ACTIONS).size).toBe(21);
       expect(AUDIT_ACTIONS).toContain("leave_type_default_changed");
       expect(AUDIT_ACTIONS).toContain("request_declined");
       expect(AUDIT_ACTIONS).toContain("request_withdrawn");
       expect(AUDIT_ACTIONS).toContain("cancellation_approved");
+      expect(AUDIT_ACTIONS).toContain("team_member_added");
     });
   });
 

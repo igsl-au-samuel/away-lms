@@ -69,6 +69,34 @@ export function trackUser(id: string) {
   created.push(id);
 }
 
+const teams: string[] = [];
+
+/**
+ * One team holding the given users, for tests whose assertions need them to see each other's
+ * leave: #483 scoped the calendar and approvers' table reads to shared teams. Removed by
+ * `cleanupTeams()`; memberships cascade with it.
+ */
+export async function createTestTeam(users: TestUser[]): Promise<string> {
+  const admin = secretClient();
+  const { data, error } = await admin
+    .from("teams")
+    .insert({ name: `it-team-${randomUUID().slice(0, 8)}` })
+    .select("id")
+    .single();
+  if (error) throw error;
+  teams.push(data.id);
+  const { error: memberError } = await admin
+    .from("team_members")
+    .insert(users.map((u) => ({ team_id: data.id, user_id: u.id })));
+  if (memberError) throw memberError;
+  return data.id;
+}
+
+export async function cleanupTeams() {
+  const admin = secretClient();
+  while (teams.length) await admin.from("teams").delete().eq("id", teams.pop()!);
+}
+
 /** Deletes every tracked user; profiles go with them (FK cascade). Ignores already-deleted users. */
 export async function cleanupUsers() {
   const admin = secretClient();

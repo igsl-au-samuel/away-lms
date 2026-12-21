@@ -146,10 +146,30 @@ export function describeEntry(entry: AuditEntry): string {
     case "leave_type_changed":
       body = `${actor} changed the ${typeName ?? "leave type"} settings`;
       break;
+    case "team_created":
+      body = `${actor} created the team ${asString(context?.team_name) ?? "unknown"}`;
+      break;
+    case "team_changed":
+      body = `${actor} renamed the team ${asString(entry.before?.name) ?? asString(context?.team_name) ?? "unknown"}`;
+      break;
+    case "team_deleted":
+      body = `${actor} deleted the team ${asString(context?.team_name) ?? "unknown"}`;
+      break;
+    case "team_member_added":
+      body = `${actor} added ${entry.subject_name ?? "someone"} to the team ${asString(context?.team_name) ?? "unknown"}`;
+      break;
+    case "team_member_removed":
+      body = `${actor} removed ${entry.subject_name ?? "someone"} from the team ${asString(context?.team_name) ?? "unknown"}`;
+      break;
+    case "team_manager_changed":
+      body = entry.after?.is_manager === true
+        ? `${actor} made ${entry.subject_name ?? "someone"} a manager of the team ${asString(context?.team_name) ?? "unknown"}`
+        : `${actor} removed ${entry.subject_name ?? "someone"} as a manager of the team ${asString(context?.team_name) ?? "unknown"}`;
+      break;
     // `audit_log_action_known` (20261116062027_audit_log.sql, extended by
-    // 20261126100200_withdraw_cancel_audit.sql) is a check constraint, so a row can only hold one
-    // of the fifteen above. This arm is for the shape of the type, and for the day the constraint
-    // and this switch are edited apart.
+    // 20261126100200_withdraw_cancel_audit.sql and 20261210120000_teams_scoped_visibility.sql)
+    // is a check constraint, so a row can only hold one of the twenty-one above. This arm is for
+    // the shape of the type, and for the day the constraint and this switch are edited apart.
     default:
       body = `${actor} changed ${entry.entity.replace(/_/g, " ")}`;
   }
@@ -169,6 +189,7 @@ const FIELD_ORDER = [
   "days",
   "default_allowance",
   "is_capped",
+  "is_manager",
   "name",
   "sort_order",
 ] as const;
@@ -182,6 +203,7 @@ const FIELD_WORDS: Record<string, string> = {
   days: "days",
   default_allowance: "default allowance",
   is_capped: "capped",
+  is_manager: "team manager",
   name: "name",
   sort_order: "order",
 };
@@ -313,7 +335,7 @@ function toEntry(r: AuditRow): AuditEntry {
 // belongs to `/history` (A059), so wanting a bigger page is one more click rather than a number
 // typed into the address bar — and `audit_search`'s own cap of 100 is the backstop either way.
 
-/** The fifteen actions `audit_log_action_known` lets a row carry. Exported because A071's filter
+/** The twenty-one actions `audit_log_action_known` lets a row carry. Exported because A071's filter
  * bar renders exactly these: a list the screen invents and a check constraint that refuses them are
  * two things that drift apart, and the constraint is the one that is right. */
 export const AUDIT_ACTIONS = [
@@ -332,11 +354,18 @@ export const AUDIT_ACTIONS = [
   "user_active_changed",
   "leave_type_default_changed",
   "leave_type_changed",
+  "team_created",
+  "team_changed",
+  "team_deleted",
+  "team_member_added",
+  "team_member_removed",
+  "team_manager_changed",
 ] as const;
 
-/** The four `entity` values the audit triggers write, from `private.audit_requests`,
- * `audit_profiles`, `audit_allowances` and `audit_leave_types`. */
-export const AUDIT_ENTITIES = ["leave_request", "user", "allowance", "leave_type"] as const;
+/** The five `entity` values the audit triggers write, from `private.audit_requests`,
+ * `audit_profiles`, `audit_allowances`, `audit_leave_types`, `audit_teams` and
+ * `audit_team_members`. */
+export const AUDIT_ENTITIES = ["leave_request", "user", "allowance", "leave_type", "team"] as const;
 
 export const AuditFilters = z.object({
   person: z.uuid().nullable().default(null),

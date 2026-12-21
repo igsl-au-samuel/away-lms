@@ -26,10 +26,13 @@ export const DEMO_LOAD_STAGES = [
   "profile lookup",
   "user lookup",
   "user delete",
+  "team delete",
   "leave type lookup",
   "no active leave type",
   "user create",
   "profile insert",
+  "team insert",
+  "team membership",
   "sign-in",
   "request submit",
   "decision",
@@ -120,6 +123,12 @@ export async function removeDemo(admin: Db): Promise<number> {
     const { error } = await admin.auth.admin.deleteUser(id);
     if (error) throw new DemoLoadError("user delete", `Demo user delete failed: ${error.message}`);
   }
+  // The demo team goes by its flag, after its people: memberships cascade from the
+  // user deletes above, and this removes the team itself. A real person an admin
+  // had added to the demo team loses that membership with it — the team is demo
+  // data, and mixing real people into it is the admin's mistake to undo.
+  const { error } = await admin.from("teams").delete().eq("is_demo", true);
+  if (error) throw new DemoLoadError("team delete", `Demo team delete failed: ${error.message}`);
   return ids.length;
 }
 
@@ -171,12 +180,13 @@ export async function loadDemo(opts: LoadDemoOptions): Promise<{ users: number; 
   const typeId = (name: string) => (active.find((t) => t.name === name) ?? active[0]).id;
 
   // Calls are kept few on purpose: a Worker on the free plan gets 50 subrequests per invocation.
-  // A reset makes 42 (36 on a first load, then one per demo user it deletes) and the admin guard
-  // in front of it makes 2 more: 44. A no_working_days retry adds one call per retry and the loop
-  // allows three per request: 80 on a reset (74 on a first load), neither of which can fit — so
+  // A reset makes 45 (39 on a first load, then one per demo user it deletes) and the admin guard
+  // in front of it makes 2 more: 47. A no_working_days retry adds one call per retry and the loop
+  // allows three per request: 83 on a reset (77 on a first load), neither of which can fit — so
   // the roster's dates are held to a calendar that
   // never forces a retry (tests/unit/demo-roster-calendar.test.ts) and the arithmetic is pinned in
-  // tests/unit/demo-load.test.ts, which goes red if the roster grows. One profile insert for all.
+  // tests/unit/demo-load.test.ts, which goes red if the roster grows. One profile insert for all,
+  // one team insert and one membership insert beside it.
   const ids: string[] = [];
   for (const employee of DEMO_EMPLOYEES) {
     const created = await admin.auth.admin.createUser({ email: employee.email, password, email_confirm: true });
@@ -196,6 +206,19 @@ export async function loadDemo(opts: LoadDemoOptions): Promise<{ users: number; 
       })),
     ),
     "profile insert",
+  );
+
+  // One team for the whole roster, so the demo calendar shows colleagues the way it
+  // did before #483 scoped it. The id is minted here rather than read back from the
+  // insert: a returning select would be one more subrequest the budget cannot spare.
+  const teamId = crypto.randomUUID();
+  check(
+    await admin.from("teams").insert({ id: teamId, name: "Demo team", is_demo: true }),
+    "team insert",
+  );
+  check(
+    await admin.from("team_members").insert(ids.map((id) => ({ team_id: teamId, user_id: id }))),
+    "team membership",
   );
 
   let requests = 0;
