@@ -1,5 +1,6 @@
 /**
- * Seeds a local admin, manager and two employees. Local stack only.
+ * Seeds a local admin, manager and two employees, in one shared team (#483: visibility is
+ * team-scoped, so without it the manager sees nobody). Local stack only.
  * Creates what is missing and leaves what is already there alone: a `profiles` row this script did not
  * write is somebody's test state, not a row to correct (#369).
  * Usage: npm run seed:local -- --password <pw>   (or omit the flag to be prompted)
@@ -49,6 +50,7 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const ids: { id: string; role: string }[] = [];
   for (const u of USERS) {
     let id: string | undefined;
     const created = await supabase.auth.admin.createUser({
@@ -63,6 +65,7 @@ async function main() {
     } else {
       id = created.data.user.id;
     }
+    ids.push({ id, role: u.role });
     const payload = {
       id,
       email: u.email,
@@ -87,6 +90,24 @@ async function main() {
       if (error) throw error;
     }
     console.log(plan.line);
+  }
+
+  // #483 scoped the calendar and approvers' table reads to shared teams, so the four seeded
+  // accounts need one team or the manager sees nobody. Same #369 rule as the profiles: create
+  // what is missing, leave an existing team's roster exactly as somebody left it.
+  const teamName = "Seeded team";
+  const existingTeam = await supabase.from("teams").select("id").eq("name", teamName).maybeSingle();
+  if (existingTeam.error) throw existingTeam.error;
+  if (existingTeam.data) {
+    console.log(`left team as is: ${teamName}`);
+  } else {
+    const team = await supabase.from("teams").insert({ name: teamName }).select("id").single();
+    if (team.error) throw team.error;
+    const { error } = await supabase.from("team_members").insert(
+      ids.map((u) => ({ team_id: team.data.id, user_id: u.id, is_manager: u.role === "manager" })),
+    );
+    if (error) throw error;
+    console.log(`created team: ${teamName} — ${ids.length} members`);
   }
 }
 

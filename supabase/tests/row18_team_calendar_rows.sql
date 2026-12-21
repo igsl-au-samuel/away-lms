@@ -1,7 +1,8 @@
--- Access matrix row 18: team_calendar rows. Any active user (employee, manager,
--- admin) gets the pending and approved rows in range; inactive users, users with
--- no profile and anon are refused. A range over 62 days, or an inverted one, raises
--- invalid_range (FR-024).
+-- Access matrix row 18: team_calendar rows. Any active user gets the pending and
+-- approved rows in range of the people they share a team with (admin: all);
+-- inactive users, users with no profile and anon are refused. A range over 62
+-- days, or an inverted one, raises invalid_range (FR-024). Since #483 the
+-- fixture shares one team, so "every row in range" still means all three.
 begin;
 select plan(11);
 
@@ -9,6 +10,12 @@ select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'NSW') as mgr \gset
 select tests.create_user('admin', 'HK') as adm \gset
 select tests.create_user('employee', 'QLD', false) as off \gset
+
+select tests.create_team('row18') as team \gset
+select tests.add_member(:'team', :'emp');
+select tests.add_member(:'team', :'mgr', true);
+select tests.add_member(:'team', :'adm');
+select tests.add_member(:'team', :'off');
 
 select tests.create_request(:'emp', '2026-09-07', '2026-09-08') as r_emp \gset
 select tests.create_request(:'mgr', '2026-09-09', '2026-09-09', 'approved', :'adm') as r_mgr \gset
@@ -77,7 +84,7 @@ select throws_ok(
 );
 
 select tests.reset_role();
-select has_function('public', 'team_calendar', array['date', 'date'], 'team_calendar(date, date) exists');
+select has_function('public', 'team_calendar', array['date', 'date', 'uuid'], 'team_calendar(date, date, uuid) exists');
 
 select * from finish();
 rollback;

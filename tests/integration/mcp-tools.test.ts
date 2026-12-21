@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSessionProvider } from "../../mcp/src/session";
 import { loadViewer, type Session } from "../../src/server/mcp/session";
 import { createLmsServer, type GetSession } from "../../src/server/mcp/tools";
-import { cleanupUsers, createTestUser, signedInClient, type TestUser } from "./helpers";
+import { cleanupTeams, cleanupUsers, createTestTeam, createTestUser, signedInClient, type TestUser } from "./helpers";
 
 type Call = (name: string, args?: Record<string, unknown>) => Promise<CallToolResult>;
 const clients: Client[] = [];
@@ -37,6 +37,8 @@ let asManager: Call;
 beforeAll(async () => {
   employee = await createTestUser("employee");
   manager = await createTestUser("manager");
+  // The calendar assertions below need the two in one team (#483).
+  await createTestTeam([employee, manager]);
   asEmployee = await connectAs(employee);
   asManager = await connectAs(manager);
 });
@@ -44,6 +46,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all(clients.map((c) => c.close()));
   await cleanupUsers();
+  await cleanupTeams();
 });
 
 describe("LMS MCP tools", () => {

@@ -1,6 +1,8 @@
 -- Access matrix row 19 (and D3): team_calendar leave_type_name is null for an
 -- employee looking at someone else's leave and filled for the requester, a manager
 -- or an admin. Notes and decision comments are never part of the result (FR-024a).
+-- Since #483 the fixture shares one team: these assertions are about the columns,
+-- and the cross-team refusal lives in teams_scoped_visibility.sql.
 begin;
 select plan(9);
 
@@ -9,6 +11,13 @@ select tests.create_user('employee', 'NSW') as emp2 \gset
 select tests.create_user('employee', 'QLD', true, true) as demo \gset
 select tests.create_user('manager', 'NSW') as mgr \gset
 select tests.create_user('admin', 'HK') as adm \gset
+
+select tests.create_team('row19') as team \gset
+select tests.add_member(:'team', :'emp');
+select tests.add_member(:'team', :'emp2');
+select tests.add_member(:'team', :'demo');
+select tests.add_member(:'team', :'mgr', true);
+select tests.add_member(:'team', :'adm');
 
 select tests.create_request(:'emp', '2026-09-07', '2026-09-08') as r_emp \gset
 select tests.create_request(:'emp2', '2026-09-09', '2026-09-09') as r_emp2 \gset

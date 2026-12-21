@@ -5,8 +5,10 @@ import { handleMcpPost, type McpEnv } from "../../src/server/mcp/handler";
 import { LIMIT, limiter } from "../../src/server/mcp/rate-limit";
 import {
   cleanupOAuthClients,
+  cleanupTeams,
   cleanupUsers,
   createOAuthClient,
+  createTestTeam,
   createTestUser,
   oauthTokenFor,
   secretClient,
@@ -123,6 +125,8 @@ beforeAll(async () => {
     createTestUser("manager"),
     createTestUser("admin"),
   ]);
+  // Row 18-19's calendar assertions need these people in one team (#483).
+  await createTestTeam([employee, employee2, manager, manager2, admin]);
   clientId = (await createOAuthClient()).clientId;
   env = {
     supabaseUrl: url,
@@ -140,6 +144,7 @@ afterEach(() => {
 afterAll(async () => {
   await cleanupOAuthClients();
   await cleanupUsers();
+  await cleanupTeams();
 });
 
 describe("refusals", () => {

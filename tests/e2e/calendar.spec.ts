@@ -20,18 +20,36 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
   const stamp = Date.now();
   const pendingName = `Pia Pending ${stamp}`;
   const approvedName = `Hugo Approved ${stamp}`;
+  const outsiderName = `Oscar Outside ${stamp}`;
   const userIds: string[] = [];
+  let teamId: string | null = null;
   const managerContext = await browser.newContext();
 
   try {
     const manager = await admin.from("profiles").select("id").eq("email", SEEDED.manager.email).single();
     if (manager.error) throw manager.error;
+    const viewer = await admin.from("profiles").select("id").eq("email", SEEDED.employee1.email).single();
+    if (viewer.error) throw viewer.error;
     const annual = await admin.from("leave_types").select("id").eq("name", "Annual").single();
     if (annual.error) throw annual.error;
 
+    // #483: the calendar is team-scoped, so the people this test shows must share a team with
+    // the viewer and the manager. The outsider below deliberately gets no membership.
+    const team = await admin.from("teams").insert({ name: `Calendar ${stamp}` }).select("id").single();
+    if (team.error) throw team.error;
+    teamId = team.data.id;
+    const members = await admin.from("team_members").insert([
+      // PostgREST pads keys missing from a batch with explicit nulls, which
+      // overrides the column default -- every row must carry is_manager.
+      { team_id: teamId, user_id: viewer.data.id, is_manager: false },
+      { team_id: teamId, user_id: manager.data.id, is_manager: true },
+    ]);
+    if (members.error) throw members.error;
+
     const people = [
-      { name: pendingName, region: "QLD", timezone: "Australia/Brisbane", start: `${MONTH}-07`, end: `${MONTH}-08`, status: "pending" },
-      { name: approvedName, region: "HK", timezone: "Asia/Hong_Kong", start: `${MONTH}-09`, end: `${MONTH}-09`, status: "approved" },
+      { name: pendingName, region: "QLD", timezone: "Australia/Brisbane", start: `${MONTH}-07`, end: `${MONTH}-08`, status: "pending", inTeam: true },
+      { name: approvedName, region: "HK", timezone: "Asia/Hong_Kong", start: `${MONTH}-09`, end: `${MONTH}-09`, status: "approved", inTeam: true },
+      { name: outsiderName, region: "QLD", timezone: "Australia/Brisbane", start: `${MONTH}-10`, end: `${MONTH}-10`, status: "pending", inTeam: false },
     ] as const;
 
     for (const [i, p] of people.entries()) {
@@ -51,6 +69,11 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
       });
       if (profile.error) throw profile.error;
 
+      if (p.inTeam) {
+        const member = await admin.from("team_members").insert({ team_id: teamId, user_id: id });
+        if (member.error) throw member.error;
+      }
+
       const approved = p.status === "approved";
       const request = await admin.from("leave_requests").insert({
         user_id: id,
@@ -66,7 +89,7 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
       if (request.error) throw request.error;
     }
 
-    // An employee sees both people, labelled by status, and the regions' holidays.
+    // An employee sees their teammates, labelled by status, and the regions' holidays.
     await loginAs(page, SEEDED.employee1);
     await page.goto(`/calendar?month=${MONTH}`);
     await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible();
@@ -75,6 +98,8 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
     await expect(pendingRow.getByText("Pending leave")).toHaveCount(2);
     const approvedRow = page.getByRole("row").filter({ hasText: approvedName });
     await expect(approvedRow.getByText("Approved leave")).toHaveCount(1);
+    // #483: a person in no shared team is invisible, even with a pending request in the month.
+    await expect(page.getByRole("row").filter({ hasText: outsiderName })).toHaveCount(0);
 
     for (const region of ["QLD", "NSW", "HK"]) {
       await expect(page.getByText(`${region} public holiday: Christmas Day`).first()).toBeAttached();
@@ -100,5 +125,7 @@ test("the calendar shows leave and regional holidays, and hides the leave type f
   } finally {
     await managerContext.close();
     for (const id of userIds) await admin.auth.admin.deleteUser(id);
+    // Memberships cascaded with the users; the team itself is this test's to remove.
+    if (teamId) await admin.from("teams").delete().eq("id", teamId);
   }
 });

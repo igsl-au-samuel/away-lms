@@ -8,6 +8,12 @@ select tests.create_user('employee', 'QLD', true, true) as demo2 \gset
 select tests.create_user('employee', 'NSW') as real \gset
 select tests.create_user('manager', 'QLD') as mgr \gset
 
+-- #483: the manager reads the demo request because they share a team, not
+-- because approvers read everything.
+select tests.create_team('d2') as team \gset
+select tests.add_member(:'team', :'demo');
+select tests.add_member(:'team', :'mgr', true);
+
 select tests.create_request(:'demo', '2026-09-07', '2026-09-08') as r_demo \gset
 select tests.create_request(:'demo2', '2026-09-09', '2026-09-09') as r_demo2 \gset
 select tests.create_request(:'real', '2026-09-10', '2026-09-10') as r_real \gset

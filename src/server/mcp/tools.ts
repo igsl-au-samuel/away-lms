@@ -170,7 +170,8 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
     },
     (args) =>
       run(async ({ db, me }) => {
-        // Managers and admins can read everyone's rows, so always filter to the caller.
+        // Approvers can read rows beyond their own (their teams' people; admins everyone), so
+        // always filter to the caller.
         let query = db
           .from("leave_requests")
           .select("id, start_date, end_date, working_days, status, note, decision_comment, created_at, leave_types(name)")
@@ -292,7 +293,8 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
       title: "Team calendar",
       description:
         "Show who is on leave (pending or approved) between two dates, at most 62 days apart. " +
-        "Leave types are shown only where the user may see them.",
+        "Only people whose leave the signed-in user may see: admins see everyone, everyone else sees " +
+        "their own team(s) and themselves. Leave types are shown only where the user may see them.",
       inputSchema: { from: isoDate, to: isoDate },
       annotations: READ,
     },

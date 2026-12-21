@@ -17,8 +17,9 @@ const DECIDED = DEMO_REQUESTS.filter((r) => r.status !== "pending").length;
 const SUBREQUEST_BUDGET = 50;
 /** `adminClients()` asks for the user and then for whoami(), before the loader runs at all. */
 const GUARD_CALLS = 2;
-/** Two lookups, one listUsers, one leave-type read, one batched profile insert, plus the roster. */
-const FRESH_LOAD = 4 + 2 * EMPLOYEES + REQUESTS + DECIDED;
+/** Two lookups, one listUsers, one demo-team delete, one leave-type read, one batched profile
+ * insert, one team insert, one membership insert, plus the roster. */
+const FRESH_LOAD = 7 + 2 * EMPLOYEES + REQUESTS + DECIDED;
 
 type Reply = { data?: unknown; error?: { message: string } | null };
 
@@ -41,6 +42,7 @@ class Query {
 
   select = () => this.step("select");
   insert = () => this.step("insert");
+  delete = () => this.step("delete");
   eq = () => this.modify("eq");
   in = () => this.modify("in");
   order = () => this.modify("order");
@@ -138,14 +140,17 @@ describe("demo load: what it costs the subrequest budget (#214)", () => {
     // All twelve profiles land in one insert; that is the only batching the roster gets.
     expect(h.calls.filter((c) => c === "profiles.insert")).toHaveLength(1);
     expect(h.calls.filter((c) => c === "profiles.select.eq")).toHaveLength(1);
+    // The team and its whole roster are one insert each, for the same budget reason.
+    expect(h.calls.filter((c) => c === "teams.insert")).toHaveLength(1);
+    expect(h.calls.filter((c) => c === "team_members.insert")).toHaveLength(1);
   });
 
   it("spends one more call for every demo user a reset deletes first", async () => {
     const h = harness({ existing: DEMO_EMPLOYEES.map((_, i) => `old-${i}`) });
     await load(h);
     expect(h.calls).toHaveLength(FRESH_LOAD + EMPLOYEES);
-    // Measured 2026-11-17: a fresh load is 36, a reset 42, and the admin guard that runs before
-    // either is 2 more — 44 of the 50 a free Worker is allowed, so six spare on the busiest case
+    // Measured 2026-12-10: a fresh load is 39, a reset 45, and the admin guard that runs before
+    // either is 2 more — 47 of the 50 a free Worker is allowed, so three spare on the busiest case
     // that is not a retry. That margin is what the test below spends.
     expect(FRESH_LOAD + EMPLOYEES + GUARD_CALLS).toBeLessThanOrEqual(SUBREQUEST_BUDGET);
   });
@@ -175,6 +180,7 @@ describe("demo load: the order it happens in (#214)", () => {
       "auth.admin.listUsers",
       "auth.admin.deleteUser",
       "auth.admin.deleteUser",
+      "teams.delete.eq",
       "leave_types.select.order",
     ]);
   });
@@ -188,6 +194,7 @@ describe("demo load: the order it happens in (#214)", () => {
       "profiles.select.in",
       "auth.admin.deleteUser",
       "auth.admin.deleteUser",
+      "teams.delete.eq",
     ]);
   });
 });
@@ -198,10 +205,13 @@ describe("demo load: which failures can have taken the old roster (#448)", () =>
   const BEFORE = ["password too short", "profile lookup", "user lookup"] as const;
   const AFTER = [
     "user delete",
+    "team delete",
     "leave type lookup",
     "no active leave type",
     "user create",
     "profile insert",
+    "team insert",
+    "team membership",
     "sign-in",
     "request submit",
     "decision",
@@ -230,9 +240,12 @@ describe("demo load: every failure names its step (#214)", () => {
     ["profiles.select.in", "profile lookup"],
     ["auth.admin.listUsers", "user lookup"],
     ["auth.admin.deleteUser", "user delete"],
+    ["teams.delete.eq", "team delete"],
     ["leave_types.select.order", "leave type lookup"],
     ["auth.admin.createUser", "user create"],
     ["profiles.insert", "profile insert"],
+    ["teams.insert", "team insert"],
+    ["team_members.insert", "team membership"],
     ["auth.signInWithPassword", "sign-in"],
     ["rpc.submit_leave_request", "request submit"],
     ["rpc.decide_leave_request", "decision"],

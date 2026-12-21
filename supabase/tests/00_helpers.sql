@@ -175,9 +175,40 @@ begin
   end if;
 end $$;
 
+-- Team fixtures (#483): a team plus memberships, inserted as the owner so the
+-- seeding itself is never filtered by the RLS it is setting up.
+create or replace function tests.create_team(p_name text default null)
+returns uuid
+language plpgsql
+as $$
+declare
+  tid uuid;
+begin
+  insert into public.teams (name)
+  values (coalesce(p_name, 'Test team ' || gen_random_uuid()))
+  returning id into tid;
+  return tid;
+end;
+$$;
+
+create or replace function tests.add_member(
+  p_team uuid,
+  p_user uuid,
+  p_is_manager boolean default false
+)
+returns void
+language plpgsql
+as $$
+begin
+  insert into public.team_members (team_id, user_id, is_manager)
+  values (p_team, p_user, p_is_manager)
+  on conflict (team_id, user_id) do update set is_manager = excluded.is_manager;
+end;
+$$;
+
 -- The helpers must pass as a test too.
 begin;
-select plan(14);
+select plan(16);
 
 select has_schema('tests', 'tests schema exists');
 
@@ -242,6 +273,20 @@ select is(
   (select status::text || '/' || (decided_by = :'mgr')::text from public.leave_requests where id = :'appr'),
   'approved/true',
   'create_request inserts a decided request'
+);
+
+select tests.create_team('helper team') as team \gset
+select tests.add_member(:'team', :'mgr', true);
+select tests.add_member(:'team', :'emp');
+select is(
+  (select count(*)::int from public.team_members where team_id = :'team'),
+  2,
+  'create_team and add_member seed a two-person roster'
+);
+select is(
+  (select is_manager from public.team_members where team_id = :'team' and user_id = :'mgr'),
+  true,
+  'add_member honours the manager flag'
 );
 
 select * from finish();
