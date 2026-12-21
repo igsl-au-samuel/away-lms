@@ -10,6 +10,8 @@ export type LoadDemoOptions = {
   admin: Db;
   /** A signed-in admin's client. Records the approve and decline decisions. */
   decider: Db;
+  /** The decider's user id: demo requests route to them as their approver (#486). */
+  deciderId: string;
   /** Sign-in password for every demo user. Used, never stored or logged. */
   password: string;
   /** The day the demo is loaded (YYYY-MM-DD). Defaults to today (UTC). */
@@ -203,6 +205,7 @@ export async function loadDemo(opts: LoadDemoOptions): Promise<{ users: number; 
         region_code: e.region_code,
         timezone: e.timezone,
         is_demo: true,
+        approver_mode: "show_all" as const,
       })),
     ),
     "profile insert",
@@ -237,6 +240,7 @@ export async function loadDemo(opts: LoadDemoOptions): Promise<{ users: number; 
           p_start: start,
           p_end: end,
           p_note: r.note,
+          p_approver_id: opts.deciderId,
         });
         if (!res.error) submitted = res.data;
         else if (!RETRYABLE.has(res.error.message) || shift >= MAX_SHIFTS) {

@@ -55,7 +55,12 @@ async function main() {
   }
 
   const started = Date.now();
-  const result = await loadDemo({ admin: createClient<Database>(url!, secret!, options), decider, password });
+  const result = await loadDemo({
+    admin: createClient<Database>(url!, secret!, options),
+    decider,
+    deciderId: signIn.data.user.id,
+    password,
+  });
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`Demo loaded: ${result.users} users, ${result.requests} requests in ${seconds}s.`);
 }

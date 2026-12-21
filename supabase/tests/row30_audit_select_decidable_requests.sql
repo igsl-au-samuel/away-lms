@@ -14,13 +14,14 @@ values ('Row30 annual', true, 20) returning id as lt \gset
 
 -- An employee's request, approved by the manager.
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08') \gset r1_
+select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'mgr') \gset r1_
 select tests.as_authenticated(:'mgr');
 select public.decide_leave_request(:'r1_id', 'approved', 'Enjoy');
 
--- The admin's own request, declined by the other manager.
+-- The admin's own request, declined by the other manager. #486: the single
+-- admin falls to the net, so a manager is an eligible approver here.
 select tests.as_authenticated(:'adm');
-select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15') \gset r2_
+select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15', null, :'mgr2') \gset r2_
 select tests.as_authenticated(:'mgr2');
 select public.decide_leave_request(:'r2_id', 'declined', 'Peak season');
 select tests.reset_role();

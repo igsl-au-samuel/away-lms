@@ -7,12 +7,35 @@ import { formatDays } from "./balances";
 
 type LeaveTypeOption = { id: string; name: string };
 
-export function RequestForm({ leaveTypes }: { leaveTypes: LeaveTypeOption[] }) {
+export type Routing = {
+  default_name: string | null;
+  default_email: string | null;
+  pick_required: boolean;
+};
+
+export type ApproverCandidate = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  is_team_manager: boolean;
+};
+
+export function RequestForm({
+  leaveTypes,
+  routing,
+  candidates,
+}: {
+  leaveTypes: LeaveTypeOption[];
+  routing: Routing;
+  candidates: ApproverCandidate[];
+}) {
   const router = useRouter();
   const [leaveTypeId, setLeaveTypeId] = useState(leaveTypes[0]?.id ?? "");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [note, setNote] = useState("");
+  const [approverId, setApproverId] = useState("");
   const [preview, setPreview] = useState<RequestPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -42,7 +65,10 @@ export function RequestForm({ leaveTypes }: { leaveTypes: LeaveTypeOption[] }) {
   const ready = Boolean(leaveTypeId && start && end);
   const current = ready ? preview : null;
   const errors = current?.errors ?? [];
-  const canSubmit = ready && current !== null && errors.length === 0 && !pending;
+  // A pick is required when routing says so and there is someone to pick; with
+  // nobody eligible the request still submits and the admin gap screen owns it.
+  const needsPick = routing.pick_required && candidates.length > 0;
+  const canSubmit = ready && current !== null && errors.length === 0 && (!needsPick || approverId !== "") && !pending;
 
   function onSubmit() {
     startTransition(async () => {
@@ -52,6 +78,7 @@ export function RequestForm({ leaveTypes }: { leaveTypes: LeaveTypeOption[] }) {
         start_date: start,
         end_date: end,
         note,
+        approver_id: needsPick ? approverId : undefined,
       });
       if (res.ok) router.push("/requests");
       else setSubmitError(res.message);
@@ -104,6 +131,30 @@ export function RequestForm({ leaveTypes }: { leaveTypes: LeaveTypeOption[] }) {
           style={{ padding: "var(--space-2) var(--space-3)", resize: "vertical" }}
         />
       </label>
+
+      {!routing.pick_required && routing.default_name ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Goes to {routing.default_name}
+          {routing.default_email ? ` (${routing.default_email})` : ""} for approval.
+        </p>
+      ) : needsPick ? (
+        <label className="field">
+          Approver
+          <select className="input" aria-label="Approver" value={approverId} onChange={(e) => setApproverId(e.target.value)} required>
+            <option value="">Choose an approver…</option>
+            {candidates.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.full_name} — {c.email}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p role="status" className="notice" style={{ margin: 0 }}>
+          No approver is available right now. You can still submit — an admin will see it and arrange a
+          decision.
+        </p>
+      )}
 
       {current && current.working_days !== null && errors.length === 0 && (
         <div role="status" className="notice stack" style={{ gap: "var(--space-1)" }}>

@@ -59,7 +59,7 @@ select is(
 -- answering together.
 select tests.as_authenticated(:'emp');
 select lives_ok(
-  format('select public.submit_leave_request(%L, %L, %L, %L)', :'lt', '2026-09-07', '2026-09-08', 'Again'),
+  format('select public.submit_leave_request(%L, %L, %L, %L, %L)', :'lt', '2026-09-07', '2026-09-08', 'Again', :'mgr'),
   'the withdrawn dates are free again');
 select throws_ok(
   format('select public.submit_leave_request(%L, %L, %L)', :'lt', '2026-09-07', '2026-09-08'),

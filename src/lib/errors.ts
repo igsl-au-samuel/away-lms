@@ -30,6 +30,8 @@ export const ERROR_COPY = {
   write_failed: "The holidays couldn’t be saved. Nothing was changed.",
   team_exists: "A team with that name already exists.",
   demo_cannot_manage: "Demo accounts can be members of a team, but can't manage one.",
+  approver_needed: "Choose who should approve this request.",
+  invalid_approver: "That person can't approve this request. Pick someone from the list.",
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERROR_COPY;

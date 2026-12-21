@@ -56,6 +56,7 @@ export async function submitLeaveRequest(input: unknown): Promise<ActionResult<{
     p_start: parsed.data.start_date,
     p_end: parsed.data.end_date,
     p_note: parsed.data.note || undefined,
+    p_approver_id: parsed.data.approver_id || undefined,
   });
   const result = toActionResult(res);
   if (!result.ok) return result;

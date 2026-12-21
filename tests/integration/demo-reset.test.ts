@@ -63,6 +63,7 @@ describe("demo reset (D4)", () => {
       p_leave_type_id: annual.id,
       p_start: "2026-08-03",
       p_end: "2026-08-04",
+      p_approver_id: adminUser.id,
     });
     expect(submitted.error).toBeNull();
     const override = await decider.rpc("admin_set_allowance", {
@@ -76,12 +77,12 @@ describe("demo reset (D4)", () => {
 
     const before = await realRows(admin, decider, real.id);
 
-    const first = await loadDemo({ admin, decider, password: DEMO_PASSWORD });
+    const first = await loadDemo({ admin, decider, deciderId: adminUser.id, password: DEMO_PASSWORD });
     expect(first).toEqual({ users: DEMO_EMPLOYEES.length, requests: DEMO_REQUESTS.length });
     const firstIds = await demoIds(admin);
     expect(firstIds.size).toBe(DEMO_EMPLOYEES.length);
 
-    const second = await loadDemo({ admin, decider, password: DEMO_PASSWORD });
+    const second = await loadDemo({ admin, decider, deciderId: adminUser.id, password: DEMO_PASSWORD });
     expect(second).toEqual(first);
     const secondIds = await demoIds(admin);
     expect(secondIds.size).toBe(DEMO_EMPLOYEES.length);
@@ -115,7 +116,7 @@ describe("demo reset (D4)", () => {
   it("refuses a password shorter than 10 characters", async () => {
     const adminUser = await createTestUser("admin");
     const decider = await signedInClient(adminUser.email, adminUser.password);
-    await expect(loadDemo({ admin: secretClient(), decider, password: "short" })).rejects.toThrow();
+    await expect(loadDemo({ admin: secretClient(), decider, deciderId: adminUser.id, password: "short" })).rejects.toThrow();
   });
 });
 
@@ -137,6 +138,7 @@ describe("demo audit rows (D7)", () => {
       p_leave_type_id: annual.id,
       p_start: "2026-08-10",
       p_end: "2026-08-11",
+      p_approver_id: adminUser.id,
     });
     expect(submitted.error).toBeNull();
 
@@ -158,7 +160,7 @@ describe("demo audit rows (D7)", () => {
     const realBefore = JSON.stringify(await entries(false));
     expect(JSON.parse(realBefore)).not.toHaveLength(0);
 
-    const first = await loadDemo({ admin, decider, password: DEMO_PASSWORD });
+    const first = await loadDemo({ admin, decider, deciderId: adminUser.id, password: DEMO_PASSWORD });
     const demoLoaded = await entries(true);
     expect(demoLoaded.length).toBeGreaterThan(0);
     // Every entry the demo produced is flagged, so the Audit page can hide them as one set.
@@ -168,7 +170,7 @@ describe("demo audit rows (D7)", () => {
     expect(demoLoaded.some((entry) => entry.action === "request_submitted")).toBe(true);
 
     // A reset drops the demo people and their requests, then writes them again.
-    expect(await loadDemo({ admin, decider, password: DEMO_PASSWORD })).toEqual(first);
+    expect(await loadDemo({ admin, decider, deciderId: adminUser.id, password: DEMO_PASSWORD })).toEqual(first);
     const demoReset = await entries(true);
     expect(keptEntries(demoLoaded, demoReset)).toHaveLength(0);
     expect(demoReset.length).toBeGreaterThan(demoLoaded.length);

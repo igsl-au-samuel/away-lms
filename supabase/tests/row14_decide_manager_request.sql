@@ -1,8 +1,8 @@
 -- Access matrix row 14: decide_leave_request where the requester is a manager.
--- Admin can decide; the manager deciding their own gets own_request. A second
--- manager cannot decide it (managers decide employees and admins only).
+-- Admin can decide; the manager deciding their own gets own_request. #486: an
+-- unrouted request falls to the net, so another manager may decide it too.
 begin;
-select plan(8);
+select plan(9);
 
 select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'NSW') as mgr \gset
@@ -12,6 +12,7 @@ select tests.create_user('admin', 'HK', false) as off \gset
 
 select tests.create_request(:'mgr', '2026-09-07', '2026-09-08') as r_adm \gset
 select tests.create_request(:'mgr', '2026-09-14', '2026-09-15') as r_open \gset
+select tests.create_request(:'mgr', '2026-09-21', '2026-09-22') as r_net \gset
 
 select tests.as_authenticated(:'adm');
 select is(
@@ -20,16 +21,17 @@ select is(
   'admin can decide a manager request'
 );
 
+select tests.as_authenticated(:'mgr2');
+select is(
+  (select status::text || '/' || decided_by::text from public.decide_leave_request(:'r_net', 'approved', null)),
+  'approved/' || :'mgr2',
+  'net: another manager decides an unrouted manager request'
+);
+
 select tests.as_authenticated(:'mgr');
 select throws_ok(
   format('select public.decide_leave_request(%L, %L, %L)', :'r_open', 'approved', null),
   'P0001', 'own_request', 'manager deciding their own request gets own_request'
-);
-
-select tests.as_authenticated(:'mgr2');
-select throws_ok(
-  format('select public.decide_leave_request(%L, %L, %L)', :'r_open', 'approved', null),
-  'P0001', 'not_allowed', 'another manager cannot decide a manager request'
 );
 
 select tests.as_authenticated(:'emp');

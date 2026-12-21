@@ -111,17 +111,23 @@ isOneToOne: false
                   ]
                 },"leave_requests": {
                   Row: {
-                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_comment": string | null,"end_date": string,"id": string,"leave_type_id": string,"note": string | null,"over_balance_days": number | null,"region_code": string,"start_date": string,"status": Database["public"]['Enums']["request_status"],"user_id": string,"working_days": number
+                    "approver_id": string | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_comment": string | null,"end_date": string,"id": string,"leave_type_id": string,"note": string | null,"over_balance_days": number | null,"region_code": string,"start_date": string,"status": Database["public"]['Enums']["request_status"],"user_id": string,"working_days": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"end_date": string,"id"?: string,"leave_type_id": string,"note"?: string | null,"over_balance_days"?: number | null,"region_code": string,"start_date": string,"status"?: Database["public"]['Enums']["request_status"],"user_id": string,"working_days": number
+                    "approver_id"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"end_date": string,"id"?: string,"leave_type_id": string,"note"?: string | null,"over_balance_days"?: number | null,"region_code": string,"start_date": string,"status"?: Database["public"]['Enums']["request_status"],"user_id": string,"working_days": number
                   }
                   Update: {
-                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"end_date"?: string,"id"?: string,"leave_type_id"?: string,"note"?: string | null,"over_balance_days"?: number | null,"region_code"?: string,"start_date"?: string,"status"?: Database["public"]['Enums']["request_status"],"user_id"?: string,"working_days"?: number
+                    "approver_id"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"end_date"?: string,"id"?: string,"leave_type_id"?: string,"note"?: string | null,"over_balance_days"?: number | null,"region_code"?: string,"start_date"?: string,"status"?: Database["public"]['Enums']["request_status"],"user_id"?: string,"working_days"?: number
                   }
                   Relationships: [
                     {
+      foreignKeyName: "leave_requests_approver_id_fkey"
+      columns: ["approver_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "leave_requests_decided_by_fkey"
       columns: ["decided_by"]
 isOneToOne: false
@@ -163,17 +169,23 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"email": string,"full_name": string,"id": string,"is_active": boolean,"is_demo": boolean,"region_code": string,"role": Database["public"]['Enums']["app_role"],"timezone": string
+                    "approver_mode": Database["public"]['Enums']["approver_mode"],"created_at": string,"default_approver_id": string | null,"email": string,"full_name": string,"id": string,"is_active": boolean,"is_demo": boolean,"region_code": string,"role": Database["public"]['Enums']["app_role"],"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"full_name": string,"id": string,"is_active"?: boolean,"is_demo"?: boolean,"region_code": string,"role"?: Database["public"]['Enums']["app_role"],"timezone": string
+                    "approver_mode"?: Database["public"]['Enums']["approver_mode"],"created_at"?: string,"default_approver_id"?: string | null,"email": string,"full_name": string,"id": string,"is_active"?: boolean,"is_demo"?: boolean,"region_code": string,"role"?: Database["public"]['Enums']["app_role"],"timezone": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"is_demo"?: boolean,"region_code"?: string,"role"?: Database["public"]['Enums']["app_role"],"timezone"?: string
+                    "approver_mode"?: Database["public"]['Enums']["approver_mode"],"created_at"?: string,"default_approver_id"?: string | null,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"is_demo"?: boolean,"region_code"?: string,"role"?: Database["public"]['Enums']["app_role"],"timezone"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "profiles_default_approver_id_fkey"
+      columns: ["default_approver_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "profiles_region_code_fkey"
       columns: ["region_code"]
 isOneToOne: false
@@ -247,9 +259,16 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "admin_create_profile":
+            "admin_approver_gaps":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"full_name": string,"id": string,"reason": string,"role": Database["public"]['Enums']["app_role"]
+            }[]
+                           },
+"admin_create_profile":
 { Args: { "p_email": string,"p_full_name": string,"p_region_code": string,"p_role": Database["public"]['Enums']["app_role"],"p_timezone"?: string,"p_user_id": string }; Returns: {
-              "created_at": string,
+              "approver_mode": Database["public"]['Enums']["approver_mode"],
+"created_at": string,
+"default_approver_id": string | null,
 "email": string,
 "full_name": string,
 "id": string,
@@ -312,7 +331,9 @@ isOneToOne: false
       } },
 "admin_set_active":
 { Args: { "p_active": boolean,"p_user_id": string }; Returns: {
-              "created_at": string,
+              "approver_mode": Database["public"]['Enums']["approver_mode"],
+"created_at": string,
+"default_approver_id": string | null,
 "email": string,
 "full_name": string,
 "id": string,
@@ -341,12 +362,34 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_set_approver":
+{ Args: { "p_approver_id"?: string,"p_mode": Database["public"]['Enums']["approver_mode"],"p_user_id": string }; Returns: {
+              "approver_mode": Database["public"]['Enums']["approver_mode"],
+"created_at": string,
+"default_approver_id": string | null,
+"email": string,
+"full_name": string,
+"id": string,
+"is_active": boolean,
+"is_demo": boolean,
+"region_code": string,
+"role": Database["public"]['Enums']["app_role"],
+"timezone": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "profiles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "admin_set_demo_active":
 { Args: { "p_active": boolean }; Returns: (string)[]
                            },
 "admin_update_user":
 { Args: { "p_full_name": string,"p_region_code": string,"p_role": Database["public"]['Enums']["app_role"],"p_user_id": string }; Returns: {
-              "created_at": string,
+              "approver_mode": Database["public"]['Enums']["approver_mode"],
+"created_at": string,
+"default_approver_id": string | null,
 "email": string,
 "full_name": string,
 "id": string,
@@ -364,7 +407,12 @@ isOneToOne: false
       } },
 "approval_queue":
 { Args: Record<PropertyKey, never>; Returns: {
-              "available_now": number,"created_at": string,"end_date": string,"id": string,"is_capped": boolean,"leave_type_id": string,"leave_type_name": string,"note": string,"over_balance_days": number,"requester_is_demo": boolean,"requester_name": string,"start_date": string,"user_id": string,"working_days": number
+              "available_now": number,"created_at": string,"end_date": string,"id": string,"is_capped": boolean,"leave_type_id": string,"leave_type_name": string,"note": string,"over_balance_days": number,"requester_email": string,"requester_is_demo": boolean,"requester_name": string,"start_date": string,"user_id": string,"working_days": number
+            }[]
+                           },
+"approver_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"full_name": string,"id": string,"is_team_manager": boolean,"role": Database["public"]['Enums']["app_role"]
             }[]
                            },
 "assert_valid_timezone":
@@ -455,7 +503,8 @@ isOneToOne: false
       } },
 "decide_leave_request":
 { Args: { "p_comment"?: string,"p_outcome": Database["public"]['Enums']["request_status"],"p_request_id": string }; Returns: {
-              "created_at": string,
+              "approver_id": string | null,
+"created_at": string,
 "decided_at": string | null,
 "decided_by": string | null,
 "decision_comment": string | null,
@@ -518,8 +567,9 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "submit_leave_request":
-{ Args: { "p_end": string,"p_leave_type_id": string,"p_note"?: string,"p_start": string }; Returns: {
-              "created_at": string,
+{ Args: { "p_approver_id"?: string,"p_end": string,"p_leave_type_id": string,"p_note"?: string,"p_start": string }; Returns: {
+              "approver_id": string | null,
+"created_at": string,
 "decided_at": string | null,
 "decided_by": string | null,
 "decision_comment": string | null,
@@ -540,6 +590,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"my_routing":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "default_approver_id": string | null,"default_available": boolean,"default_email": string | null,"default_name": string | null,"mode": Database["public"]['Enums']["approver_mode"],"pick_required": boolean
+            }[]
+                           },
 "my_teams":
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"is_manager": boolean,"name": string
@@ -555,7 +610,8 @@ isOneToOne: false
                            },
 "withdraw_leave_request":
 { Args: { "p_request_id": string }; Returns: {
-              "created_at": string,
+              "approver_id": string | null,
+"created_at": string,
 "decided_at": string | null,
 "decided_by": string | null,
 "decision_comment": string | null,
@@ -578,7 +634,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "app_role": "employee"|"manager"|"admin","request_status": "pending"|"approved"|"declined"|"withdrawn"|"cancelled"
+            "app_role": "employee"|"manager"|"admin","approver_mode": "default"|"choose"|"show_all","request_status": "pending"|"approved"|"declined"|"withdrawn"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never

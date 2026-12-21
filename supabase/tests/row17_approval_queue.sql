@@ -1,6 +1,7 @@
--- Access matrix row 17: approval_queue. A manager sees pending employee and admin
--- requests; an admin sees pending employee and manager requests; never their own,
--- never decided ones. Employee, inactive and anon are refused.
+-- Access matrix row 17: approval_queue. #486: these fixture requests are unrouted,
+-- so the net applies — a manager sees employee and other-manager requests, but not
+-- admin ones while another admin is reachable; an admin sees every pending request
+-- except their own. Never decided ones. Employee, inactive and anon are refused.
 begin;
 select plan(9);
 
@@ -27,15 +28,15 @@ grant select on fixture_ids to authenticated;
 select tests.as_authenticated(:'mgr');
 select is(
   (select array_agg(id order by id) from public.approval_queue() where id in (select id from fixture_ids)),
-  (select array_agg(id order by id) from fixture_ids where id in (:'r_emp', :'r_adm', :'r_adm2')),
-  'manager sees pending employee and admin requests, not their own, not another manager''s'
+  (select array_agg(id order by id) from fixture_ids where id in (:'r_emp', :'r_mgr2')),
+  'manager net: employee and other-manager requests, not their own, not admins'' while admins exist'
 );
 
 select tests.as_authenticated(:'adm');
 select is(
   (select array_agg(id order by id) from public.approval_queue() where id in (select id from fixture_ids)),
-  (select array_agg(id order by id) from fixture_ids where id in (:'r_emp', :'r_mgr', :'r_mgr2')),
-  'admin sees pending employee and manager requests, not their own, not another admin''s'
+  (select array_agg(id order by id) from fixture_ids where id in (:'r_emp', :'r_mgr', :'r_mgr2', :'r_adm2')),
+  'admin sees every pending request except their own, including another admin''s'
 );
 
 select is(

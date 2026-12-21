@@ -13,7 +13,7 @@ values ('A20 annual', true, 20) returning id as lt \gset
 
 -- ---- submit through the RPC ----
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', 'Beach') \gset r1_
+select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', 'Beach', :'mgr') \gset r1_
 select tests.reset_role();
 
 select id from public.audit_log
@@ -67,7 +67,7 @@ select is(
 
 -- ---- decline through the RPC ----
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15') \gset r2_
+select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15', null, :'mgr') \gset r2_
 select tests.as_authenticated(:'mgr');
 select public.decide_leave_request(:'r2_id', 'declined', 'Peak week');
 select tests.reset_role();
@@ -84,7 +84,7 @@ select is((select action || '/' || (before->>'status') || '/' || (after->>'statu
 -- fourth value in `request_status` fell into the `else`: the requester recorded as having been
 -- told no, by themselves. The last assertion below is the one that would have caught it.
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-21', '2026-09-22') \gset r4_
+select id from public.submit_leave_request(:'lt', '2026-09-21', '2026-09-22', null, :'mgr') \gset r4_
 select public.withdraw_leave_request(:'r4_id');
 select tests.reset_role();
 
@@ -130,7 +130,7 @@ select is((select action || '/' || actor_name || '/' || coalesce(comment, '')
 -- parent's approved -> cancelled update writes no entry of its own, because `audit_decision`
 -- only fires from `pending`.
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-10-12', '2026-10-13') \gset r5_
+select id from public.submit_leave_request(:'lt', '2026-10-12', '2026-10-13', null, :'mgr') \gset r5_
 select tests.as_authenticated(:'mgr');
 select public.decide_leave_request(:'r5_id', 'approved', null);
 select tests.as_authenticated(:'emp');
