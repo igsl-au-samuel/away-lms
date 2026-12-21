@@ -15,6 +15,13 @@ const BOUND_FIELDS: Record<ConfirmationTool, readonly string[]> = {
   decline_request: ["outcome", "request_id"],
 };
 
+/** Bound when present. A submit with no approver pick signs no approver, so a token can't swap one in. */
+const OPTIONAL_BOUND_FIELDS: Record<ConfirmationTool, readonly string[]> = {
+  submit_leave: ["approver_id"],
+  approve_request: [],
+  decline_request: [],
+};
+
 const TTL_MS = 10 * 60 * 1000;
 const MIN_SECRET_LENGTH = 32;
 
@@ -50,11 +57,17 @@ async function hmacKey(secret: string, usage: "sign" | "verify"): Promise<Crypto
   return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
 }
 
-/** The bound fields only, with sorted keys. Null if any is missing or not a string. */
+/** The bound fields only, with sorted keys. Null if any required field is missing or not a string. */
 function canonicalArgs(tool: ConfirmationTool, args: Record<string, unknown>): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const field of BOUND_FIELDS[tool]) {
     const value = args[field];
+    if (typeof value !== "string" || value === "") return null;
+    out[field] = value;
+  }
+  for (const field of OPTIONAL_BOUND_FIELDS[tool]) {
+    const value = args[field];
+    if (value === undefined || value === null) continue;
     if (typeof value !== "string" || value === "") return null;
     out[field] = value;
   }

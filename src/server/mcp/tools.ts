@@ -21,6 +21,10 @@ const isoDate = z.iso.date().describe("ISO date, YYYY-MM-DD");
 const year = z.number().int().min(2000).max(2100);
 const requestId = z.uuid().describe("Request id, from list_pending");
 const comment = z.string().trim().max(500);
+const approverEmail = z
+  .email()
+  .optional()
+  .describe("Email of the person who should approve. Omit to use the default approver; preview_leave lists the choices.");
 
 const confirmation = z
   .string()
@@ -55,6 +59,20 @@ export function fail(code: string, hint?: string): CallToolResult {
 export function resolveLeaveType(types: LeaveType[], name: string): LeaveType | null {
   const wanted = name.trim().toLowerCase();
   return types.find((t) => t.name.toLowerCase() === wanted) ?? null;
+}
+
+type ApproverCandidate = { id: string; full_name: string; email: string };
+
+/** Email, not name: two people can share a name (#486), and the address is unique. */
+function findApprover(candidates: ApproverCandidate[], email: string): ApproverCandidate | null {
+  const wanted = email.trim().toLowerCase();
+  return candidates.find((c) => c.email.toLowerCase() === wanted) ?? null;
+}
+
+function candidateHint(candidates: ApproverCandidate[]): string {
+  return candidates.length
+    ? `Choose one of: ${candidates.map((c) => `${c.full_name} <${c.email}>`).join(", ")}.`
+    : "No approver is available right now; submit without approver and an admin will arrange a decision.";
 }
 
 async function activeLeaveTypes(session: Session): Promise<LeaveType[]> {
@@ -199,11 +217,13 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
       title: "Preview a leave request",
       description:
         "Check a possible leave request without submitting it: working days (public holidays and weekends excluded), " +
-        "balance available beforehand, days over balance, and any problems such as overlapping leave.",
+        "balance available beforehand, days over balance, and any problems such as overlapping leave. " +
+        "The result says who will approve it; pass approver (an email) to pick someone, and it lists the choices when a pick is required.",
       inputSchema: {
         leave_type: z.string().min(1).describe("Leave type name, e.g. Annual. See get_balance for names."),
         start_date: isoDate,
         end_date: isoDate,
+        approver: approverEmail,
       },
       annotations: READ,
     },
@@ -226,17 +246,49 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
         if (p.available_before !== null) parts.push(`Available before: ${days(p.available_before)}.`);
         if (p.over_balance_days) parts.push(`Over balance by ${days(p.over_balance_days)}.`);
         const clean = !p.errors.length && p.working_days !== null;
-        const token = clean
-          ? await issue(session, "submit_leave", {
+        let approver: ApproverCandidate | null = null;
+        let token: string | undefined;
+        if (clean) {
+          const [candRaw, routeRaw] = await Promise.all([
+            session.db.rpc("approver_candidates"),
+            session.db.rpc("my_routing"),
+          ]);
+          const candRes = toActionResult(candRaw);
+          if (!candRes.ok) return fail(candRes.code);
+          const routeRes = toActionResult(routeRaw);
+          if (!routeRes.ok) return fail(routeRes.code);
+          const candidates = candRes.data;
+          const routing = routeRes.data[0];
+          if (args.approver) {
+            approver = findApprover(candidates, args.approver);
+            if (!approver) return fail("invalid_approver", candidateHint(candidates));
+            parts.push(`Goes to ${approver.full_name} (${approver.email}) for approval.`);
+          } else if (!routing.pick_required) {
+            parts.push(`Goes to ${routing.default_name} (${routing.default_email}) for approval.`);
+          } else if (candidates.length) {
+            parts.push(`An approver must be picked. ${candidateHint(candidates)} Preview again with approver set.`);
+          } else {
+            parts.push("No approver is available right now. It can still be submitted; an admin will arrange a decision.");
+          }
+          // A token only for a submit that can route: a pick, a usable default, or the stranded case.
+          if (approver || !routing.pick_required || !candidates.length) {
+            token = await issue(session, "submit_leave", {
               leave_type_id: type.id,
               start_date: args.start_date,
               end_date: args.end_date,
-            })
-          : undefined;
+              ...(approver && { approver_id: approver.id }),
+            });
+          }
+        }
         if (p.errors.length) parts.push(`Problems: ${p.errors.map(copyFor).join(" ")}`);
         else parts.push("No problems; it can be submitted.");
         if (token) parts.push(`Show this to the person and ask them to confirm. Then call submit_leave with confirmation: ${token}`);
-        return ok(parts.join(" "), { leave_type: type.name, ...p, ...(token && { confirmation: token }) });
+        return ok(parts.join(" "), {
+          leave_type: type.name,
+          ...p,
+          ...(approver && { approver: { id: approver.id, full_name: approver.full_name, email: approver.email } }),
+          ...(token && { confirmation: token }),
+        });
       }),
   );
 
@@ -246,13 +298,14 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
       title: "Submit a leave request",
       description:
         "Submit a leave request for the signed-in user. It starts as pending until a manager or admin decides it. " +
-        "Call preview_leave first, show the person the type, dates and working days, and ask them to confirm. " +
-        "Pass the confirmation token from the preview.",
+        "Call preview_leave first, show the person the type, dates, working days and who will approve it, and ask them to confirm. " +
+        "Pass the confirmation token from the preview; a previewed approver pick must be passed here unchanged.",
       inputSchema: {
         leave_type: z.string().min(1).describe("Leave type name, e.g. Annual."),
         start_date: isoDate,
         end_date: isoDate,
         note: comment.optional().describe("Optional note for the approver, up to 500 characters."),
+        approver: approverEmail,
         confirmation,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -262,10 +315,22 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
         if (requireConfirmation && !args.confirmation) return fail("confirmation_required");
         const type = await leaveTypeOrFail(session, args.leave_type);
         if (isFailure(type)) return type;
+        let approver: ApproverCandidate | null = null;
+        if (args.approver) {
+          const candRes = toActionResult(await session.db.rpc("approver_candidates"));
+          if (!candRes.ok) return fail(candRes.code);
+          approver = findApprover(candRes.data, args.approver);
+          if (!approver) return fail("invalid_approver", candidateHint(candRes.data));
+        }
         const refused = await guard(
           session,
           "submit_leave",
-          { leave_type_id: type.id, start_date: args.start_date, end_date: args.end_date },
+          {
+            leave_type_id: type.id,
+            start_date: args.start_date,
+            end_date: args.end_date,
+            ...(approver && { approver_id: approver.id }),
+          },
           args.confirmation,
         );
         if (refused) return refused;
@@ -275,13 +340,19 @@ export function createLmsServer(getSession: GetSession, options: LmsServerOption
             p_start: args.start_date,
             p_end: args.end_date,
             p_note: args.note || undefined,
+            ...(approver && { p_approver_id: approver.id }),
           }),
         );
         if (!res.ok) return fail(res.code);
         const r = res.data;
         const over = r.over_balance_days ? ` It is ${days(r.over_balance_days)} over balance.` : "";
+        const route = approver
+          ? ` Goes to ${approver.full_name} (${approver.email}) for approval.`
+          : r.approver_id === null
+            ? " No approver was available; an admin will arrange a decision."
+            : "";
         return ok(
-          `Submitted ${type.name}, ${dateRange(r.start_date, r.end_date)} (${days(r.working_days)}). Status: ${r.status}.${over} [id ${r.id}]`,
+          `Submitted ${type.name}, ${dateRange(r.start_date, r.end_date)} (${days(r.working_days)}). Status: ${r.status}.${over}${route} [id ${r.id}]`,
           { request: { ...r, leave_type: type.name } },
         );
       }),

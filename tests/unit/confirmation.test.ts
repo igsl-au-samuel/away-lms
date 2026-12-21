@@ -9,6 +9,8 @@ const TEN_MIN = 10 * 60 * 1000;
 const SUB = "11111111-1111-4111-8111-111111111111";
 const TYPE_ID = "22222222-2222-4222-8222-222222222222";
 const REQ_ID = "33333333-3333-4333-8333-333333333333";
+const APPROVER = "77777777-7777-4777-8777-777777777777";
+const OTHER_APPROVER = "88888888-8888-4888-8888-888888888888";
 
 const submit = { leave_type_id: TYPE_ID, start_date: "2026-11-02", end_date: "2026-11-04" };
 const decision = { request_id: REQ_ID, outcome: "approved" };
@@ -113,9 +115,22 @@ describe("verifyConfirmation refusals", () => {
     ["end date", "submit_leave", submit, { ...submit, end_date: "2026-11-05" }],
     ["request id", "approve_request", decision, { ...decision, request_id: "66666666-6666-4666-8666-666666666666" }],
     ["outcome", "approve_request", decision, { ...decision, outcome: "declined" }],
+    ["approver", "submit_leave", { ...submit, approver_id: APPROVER }, { ...submit, approver_id: OTHER_APPROVER }],
   ] as const)("refuses a changed %s", async (_label, tool, signed, used) => {
     const token = await sign(tool, signed);
     const r = await verifyConfirmation(token, { sub: SUB, tool, args: used }, SECRET, NOW);
+    expect(r).toEqual({ ok: false, reason: "wrong_args" });
+  });
+
+  it("refuses a token with an approver pick when the submit drops it", async () => {
+    const token = await sign("submit_leave", { ...submit, approver_id: APPROVER });
+    const r = await verifyConfirmation(token, { sub: SUB, tool: "submit_leave", args: submit }, SECRET, NOW);
+    expect(r).toEqual({ ok: false, reason: "wrong_args" });
+  });
+
+  it("refuses a token without a pick when the submit adds one", async () => {
+    const token = await sign();
+    const r = await verifyConfirmation(token, { sub: SUB, tool: "submit_leave", args: { ...submit, approver_id: APPROVER } }, SECRET, NOW);
     expect(r).toEqual({ ok: false, reason: "wrong_args" });
   });
 
@@ -149,6 +164,12 @@ describe("confirmation happy path", () => {
 
   it("accepts a matching submit_leave", async () => {
     const r = await verifyConfirmation(await sign(), { sub: SUB, tool: "submit_leave", args: submit }, SECRET, NOW);
+    expect(r).toEqual({ ok: true });
+  });
+
+  it("accepts a matching submit_leave with an approver pick", async () => {
+    const args = { ...submit, approver_id: APPROVER };
+    const r = await verifyConfirmation(await sign("submit_leave", args), { sub: SUB, tool: "submit_leave", args }, SECRET, NOW);
     expect(r).toEqual({ ok: true });
   });
 

@@ -31,21 +31,27 @@ const data = <T>(res: CallToolResult) => res.structuredContent as T;
 
 let employee: TestUser;
 let manager: TestUser;
+let admin: TestUser;
+let picker: TestUser;
 let asEmployee: Call;
 let asManager: Call;
+let asPicker: Call;
 
 beforeAll(async () => {
   employee = await createTestUser("employee");
   manager = await createTestUser("manager");
   // #486: submits without a pick need a default approver. The manager's own
   // submissions route to an admin, so the own-request refusal stays reachable.
-  const admin = await createTestUser("admin");
+  admin = await createTestUser("admin");
+  // No default and no team: the pick-required path (#486).
+  picker = await createTestUser("employee");
   await setDefaultApprover(employee.id, manager.id);
   await setDefaultApprover(manager.id, admin.id);
   // The calendar assertions below need the two in one team (#483).
   await createTestTeam([employee, manager]);
   asEmployee = await connectAs(employee);
   asManager = await connectAs(manager);
+  asPicker = await connectAs(picker);
 });
 
 afterAll(async () => {
@@ -195,6 +201,57 @@ describe("LMS MCP tools", () => {
     const res = await asEmployee("team_calendar", { from: "2026-01-01", to: "2026-06-30" });
     expect(text(res)).toMatch(/1 to 62 days.*\(invalid_range\)$/);
     expect(text(res)).not.toMatch(/before the start date/);
+  });
+
+  // Routing (#486). These run after the calendar assertions: the submits below add rows.
+
+  it("preview names the default approver the request will go to", async () => {
+    const res = await asEmployee("preview_leave", { leave_type: "Annual", start_date: "2026-12-07", end_date: "2026-12-08" });
+    expect(res.isError).toBeFalsy();
+    expect(text(res)).toContain(`Goes to Test manager (${manager.email}) for approval.`);
+  });
+
+  it("an explicit approver pick routes the request to that person, by email case-insensitively", async () => {
+    const range = { leave_type: "Annual", start_date: "2026-11-02", end_date: "2026-11-03" };
+    const preview = await asEmployee("preview_leave", { ...range, approver: admin.email });
+    expect(preview.isError).toBeFalsy();
+    expect(text(preview)).toContain(`Goes to Test admin (${admin.email}) for approval.`);
+    expect(data(preview)).toMatchObject({ approver: { id: admin.id, email: admin.email } });
+
+    const res = await asEmployee("submit_leave", { ...range, approver: admin.email.toUpperCase() });
+    expect(res.isError).toBeFalsy();
+    expect(data(res)).toMatchObject({ request: { approver_id: admin.id, status: "pending" } });
+    expect(text(res)).toContain(`Goes to Test admin (${admin.email}) for approval.`);
+  });
+
+  it("an approver email that matches nobody is refused with the choices", async () => {
+    const res = await asEmployee("preview_leave", {
+      leave_type: "Annual",
+      start_date: "2026-12-07",
+      end_date: "2026-12-08",
+      approver: "nobody@away.test",
+    });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toMatch(/\(invalid_approver\)$/);
+    expect(text(res)).toContain(manager.email);
+  });
+
+  it("a user with no default must pick; the preview lists the choices and the pick submits", async () => {
+    const range = { leave_type: "Annual", start_date: "2026-11-05", end_date: "2026-11-06" };
+    const preview = await asPicker("preview_leave", range);
+    expect(preview.isError).toBeFalsy();
+    expect(text(preview)).toContain("An approver must be picked.");
+    expect(text(preview)).toContain(manager.email);
+
+    const refused = await asPicker("submit_leave", range);
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toMatch(/\(approver_needed\)$/);
+
+    const picked = await asPicker("preview_leave", { ...range, approver: manager.email });
+    expect(text(picked)).toContain(`Goes to Test manager (${manager.email}) for approval.`);
+    const res = await asPicker("submit_leave", { ...range, approver: manager.email });
+    expect(res.isError).toBeFalsy();
+    expect(data(res)).toMatchObject({ request: { approver_id: manager.id, status: "pending" } });
   });
 
   it("signs in lazily with email and password, and reports bad credentials as a tool error", async () => {
