@@ -148,7 +148,7 @@ describe("setDemoActive when Auth refuses partway (#375)", () => {
   beforeAll(async () => {
     const adminUser = await createTestUser("admin");
     adminClient = await signedInClient(adminUser.email, adminUser.password);
-    await loadDemo({ admin: secretClient(), decider: adminClient, password: DEMO_PASSWORD });
+    await loadDemo({ admin: secretClient(), decider: adminClient, deciderId: adminUser.id, password: DEMO_PASSWORD });
   });
 
   afterAll(async () => {

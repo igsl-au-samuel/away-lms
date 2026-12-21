@@ -11,9 +11,14 @@ select tests.create_user('employee', 'QLD', false) as off \gset
 insert into public.leave_types (name, is_capped, default_allowance)
 values ('Row12 annual', true, 20) returning id as lt \gset
 
+-- #486: submitting routes to an approver, so each submitter needs a default.
+-- The single admin falls to managers (the net): no other admin exists.
+update public.profiles set default_approver_id = :'mgr' where id in (:'emp', :'adm');
+update public.profiles set default_approver_id = :'adm' where id = :'mgr';
+
 select has_function(
-  'public', 'submit_leave_request', array['uuid', 'date', 'date', 'text'],
-  'submit_leave_request(type, start, end, note) exists'
+  'public', 'submit_leave_request', array['uuid', 'date', 'date', 'text', 'uuid'],
+  'submit_leave_request(type, start, end, note, approver) exists'
 );
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace

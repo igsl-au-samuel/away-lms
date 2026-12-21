@@ -23,7 +23,7 @@ const { DemoLoadError } = await import("../../src/server/demo/loader");
 const { GENERIC_ERROR } = await import("../../src/lib/errors");
 
 const PASSWORD = "demo-password-long-enough";
-const CLIENTS = { admin: {}, user: {} };
+const CLIENTS = { admin: {}, user: {}, viewer: { id: "admin-1" } };
 
 beforeEach(() => {
   vi.clearAllMocks();

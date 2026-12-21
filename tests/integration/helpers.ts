@@ -69,6 +69,19 @@ export function trackUser(id: string) {
   created.push(id);
 }
 
+/**
+ * Gives a user a default approver, so RPC submits without an explicit pick
+ * route instead of raising approver_needed (#486). Set-up only: the service
+ * role writes it, and the audit trigger records the change as a fixture edit.
+ */
+export async function setDefaultApprover(userId: string, approverId: string) {
+  const { error } = await secretClient()
+    .from("profiles")
+    .update({ default_approver_id: approverId })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
 const teams: string[] = [];
 
 /**

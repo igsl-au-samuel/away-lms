@@ -28,17 +28,18 @@ values ('Row42 annual', true, 20) returning id as lt \gset
 
 -- An employee's request, approved by the QLD manager: two entries about the employee.
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08') \gset r1_
+select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'mgr') \gset r1_
 select tests.as_authenticated(:'mgr');
 select public.decide_leave_request(:'r1_id', 'approved', 'Enjoy');
 
 -- A second manager's own request: the entry no other manager may reach.
 select tests.as_authenticated(:'mgr2');
-select id from public.submit_leave_request(:'lt', '2026-09-21', '2026-09-22') \gset r2_
+select id from public.submit_leave_request(:'lt', '2026-09-21', '2026-09-22', null, :'adm') \gset r2_
 
--- The admin's own request, declined by the other manager.
+-- The admin's own request, declined by the other manager (#486: the single
+-- admin falls to the net, so a manager is an eligible approver here).
 select tests.as_authenticated(:'adm');
-select id from public.submit_leave_request(:'lt', '2026-10-05', '2026-10-06') \gset r3_
+select id from public.submit_leave_request(:'lt', '2026-10-05', '2026-10-06', null, :'mgr2') \gset r3_
 select tests.as_authenticated(:'mgr2');
 select public.decide_leave_request(:'r3_id', 'declined', 'Peak season');
 

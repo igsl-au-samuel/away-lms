@@ -12,6 +12,7 @@ import {
   createTestUser,
   oauthTokenFor,
   secretClient,
+  setDefaultApprover,
   signedInClient,
   type TestUser,
 } from "./helpers";
@@ -127,6 +128,13 @@ beforeAll(async () => {
   ]);
   // Row 18-19's calendar assertions need these people in one team (#483).
   await createTestTeam([employee, employee2, manager, manager2, admin]);
+  // #486: the tool submits without a pick, so everyone who submits needs a
+  // default. Managers route to the admin; the lone admin routes to a manager.
+  await setDefaultApprover(employee.id, manager.id);
+  await setDefaultApprover(employee2.id, manager.id);
+  await setDefaultApprover(manager.id, admin.id);
+  await setDefaultApprover(manager2.id, admin.id);
+  await setDefaultApprover(admin.id, manager.id);
   clientId = (await createOAuthClient()).clientId;
   env = {
     supabaseUrl: url,

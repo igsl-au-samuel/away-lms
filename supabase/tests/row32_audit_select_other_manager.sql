@@ -13,17 +13,17 @@ select tests.create_user('admin', 'HK') as adm \gset
 insert into public.leave_types (name, is_capped, default_allowance)
 values ('Row32 annual', true, 20) returning id as lt \gset
 
--- mgr2 has a request, approved by the admin (only an admin may decide a manager),
--- and an allowance override set by the admin.
+-- mgr2 has a request, routed to and approved by the admin, and an allowance
+-- override set by the admin.
 select tests.as_authenticated(:'mgr2');
-select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08') \gset r2_
+select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'adm') \gset r2_
 select tests.as_authenticated(:'adm');
 select public.decide_leave_request(:'r2_id', 'approved', 'Go');
 select public.admin_set_allowance(:'mgr2', :'lt', 2026::smallint, 24, 'Covering leave');
 
 -- mgr1 approves an employee's request: mgr1 is the actor on that entry.
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15') \gset r1_
+select id from public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15', null, :'mgr1') \gset r1_
 select tests.as_authenticated(:'mgr1');
 select public.decide_leave_request(:'r1_id', 'approved', 'Fine');
 select tests.reset_role();

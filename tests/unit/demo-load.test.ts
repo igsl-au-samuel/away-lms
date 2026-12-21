@@ -128,7 +128,7 @@ function harness(
 }
 
 const load = (h: ReturnType<typeof harness>) =>
-  loadDemo({ admin: h.admin as never, decider: h.decider as never, password: PASSWORD, newUserClient: h.newUserClient as never });
+  loadDemo({ admin: h.admin as never, decider: h.decider as never, deciderId: "admin-1", password: PASSWORD, newUserClient: h.newUserClient as never });
 
 const stageOf = (h: ReturnType<typeof harness>) => load(h).then(() => "resolved", demoLoadStage);
 
@@ -260,7 +260,7 @@ describe("demo load: every failure names its step (#214)", () => {
     // The action's own schema refuses this first, so it is defence in depth — but it is still a
     // step the loader can stop at, and "unexpected" would send someone looking in the wrong place.
     const h = harness();
-    const stage = await loadDemo({ admin: h.admin as never, decider: h.decider as never, password: "short", newUserClient: h.newUserClient as never }).then(
+    const stage = await loadDemo({ admin: h.admin as never, decider: h.decider as never, deciderId: "admin-1", password: "short", newUserClient: h.newUserClient as never }).then(
       () => "resolved",
       (error: unknown) => {
         expect(error).toBeInstanceOf(DemoLoadError);

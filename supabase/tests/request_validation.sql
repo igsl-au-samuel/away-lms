@@ -6,6 +6,9 @@ select plan(28);
 select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'QLD') as mgr \gset
 
+-- #486: the allowed-case submits route to a default approver.
+update public.profiles set default_approver_id = :'mgr' where id = :'emp';
+
 insert into public.leave_types (name, is_capped, default_allowance)
 values ('Validation annual', true, 20) returning id as lt \gset
 insert into public.leave_types (name, is_capped, default_allowance, is_active)

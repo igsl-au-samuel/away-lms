@@ -4,7 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadViewer, type Session } from "../../src/server/mcp/session";
 import { createLmsServer } from "../../src/server/mcp/tools";
-import { cleanupUsers, createTestUser, signedInClient, type TestUser } from "./helpers";
+import { cleanupUsers, createTestUser, setDefaultApprover, signedInClient, type TestUser } from "./helpers";
 
 const SECRET = "integration-secret-that-is-32-chars-or-more";
 
@@ -33,6 +33,8 @@ let asManager: Call;
 beforeAll(async () => {
   employee = await createTestUser("employee");
   manager = await createTestUser("manager");
+  // #486: the tool submits without a pick, so the employee needs a default.
+  await setDefaultApprover(employee.id, manager.id);
   asEmployee = await connectAs(employee, true);
   asManager = await connectAs(manager, true);
 });

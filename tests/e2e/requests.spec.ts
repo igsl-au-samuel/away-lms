@@ -27,6 +27,13 @@ async function fillRequest(page: Page, start: string, end: string) {
   await page.getByLabel("End date").fill(end);
 }
 
+/** #486: a fresh employee has no default approver, so the form asks for one. */
+async function pickApprover(page: Page, admin: ReturnType<typeof adminClient>) {
+  const manager = await admin.from("profiles").select("id").eq("email", SEEDED.manager.email).single();
+  if (manager.error) throw manager.error;
+  await page.getByLabel("Approver", { exact: true }).selectOption(manager.data.id);
+}
+
 test("a QLD employee requests the Ekka week and sees it pending with the balance reduced", async ({ page, login }) => {
   const admin = adminClient();
 
@@ -72,6 +79,9 @@ test("a QLD employee requests the Ekka week and sees it pending with the balance
     // The Ekka week counts 4 working days (Mon-Fri minus the Wednesday holiday).
     await fillRequest(page, monday, friday);
     await expect(page.getByRole("status").filter({ hasText: "4 working days" })).toBeVisible();
+    // The pick is required: without it submit stays disabled.
+    await expect(submit).toBeDisabled();
+    await pickApprover(page, admin);
     await expect(submit).toBeEnabled();
     await submit.click();
 
@@ -95,6 +105,7 @@ test("a QLD employee requests the Ekka week and sees it pending with the balance
     // The shortfall is shown as a warning, and the request can still be submitted.
     await fillRequest(page, addDays(monday, 21), addDays(monday, 46));
     await expect(page.getByText(/over balance by \d+(\.\d)? days?/i)).toBeVisible();
+    await pickApprover(page, admin);
     await expect(submit).toBeEnabled();
     await submit.click();
     await page.waitForURL((url) => url.pathname === "/requests");

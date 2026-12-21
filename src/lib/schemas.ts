@@ -35,6 +35,7 @@ export const leaveRequestSchema = z.object({
   start_date: z.iso.date(),
   end_date: z.iso.date(),
   note: z.string().trim().max(500, "Keep the note to 500 characters or fewer.").optional(),
+  approver_id: z.uuid().optional(),
 });
 
 export const decideLeaveRequestSchema = z.object({

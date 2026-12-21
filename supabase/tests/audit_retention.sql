@@ -13,7 +13,7 @@ insert into public.leave_types (name, is_capped, default_allowance)
 values ('A24 annual', true, 20) returning id as lt \gset
 
 select tests.as_authenticated(:'emp');
-select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08') \gset r1_
+select id from public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'mgr') \gset r1_
 select tests.as_authenticated(:'adm');
 select public.admin_set_allowance(:'emp', :'lt', 2026::smallint, 25, 'Long service');
 select tests.reset_role();

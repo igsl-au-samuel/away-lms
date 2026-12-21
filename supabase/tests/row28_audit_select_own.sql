@@ -18,9 +18,9 @@ values ('Row28 annual', true, 20) returning id as lt \gset
 
 -- The employee and the manager each submit their own request: actor and subject match.
 select tests.as_authenticated(:'emp');
-select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08');
+select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'mgr');
 select tests.as_authenticated(:'mgr');
-select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08');
+select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'adm');
 select tests.reset_role();
 
 -- The admin acts on the employee's behalf: actor is the admin, subject the employee.

@@ -15,6 +15,7 @@ describe("decide_leave_request under concurrency", () => {
       p_leave_type_id: types.data.id,
       p_start: "2026-09-07",
       p_end: "2026-09-11",
+      p_approver_id: manager.id,
     });
     if (submitted.error) throw submitted.error;
     const requestId = submitted.data.id;

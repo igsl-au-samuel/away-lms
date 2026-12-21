@@ -25,7 +25,7 @@ export async function loadDemo(input: unknown): Promise<ActionResult<{ users: nu
   const parsed = loadDemoSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   try {
-    const data = await loader.loadDemo({ admin: c.admin, decider: c.user, password: parsed.data.password });
+    const data = await loader.loadDemo({ admin: c.admin, decider: c.user, deciderId: c.viewer.id, password: parsed.data.password });
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (error) {

@@ -1,8 +1,9 @@
 -- Access matrix row 15: decide_leave_request where the requester is an admin.
--- Manager can decide; the admin deciding their own gets own_request. A second
--- admin cannot decide it (database-api.md: admins decide employees and managers).
+-- #486: another admin decides it; a manager cannot while another admin is
+-- reachable. The admin deciding their own gets own_request. When no other
+-- admin is reachable the net opens and a manager may decide.
 begin;
-select plan(8);
+select plan(9);
 
 select tests.create_user('employee', 'QLD') as emp \gset
 select tests.create_user('manager', 'NSW') as mgr \gset
@@ -10,14 +11,14 @@ select tests.create_user('admin', 'HK') as adm \gset
 select tests.create_user('admin', 'QLD') as adm2 \gset
 select tests.create_user('manager', 'NSW', false) as off \gset
 
-select tests.create_request(:'adm', '2026-09-07', '2026-09-08') as r_mgr \gset
+select tests.create_request(:'adm', '2026-09-07', '2026-09-08') as r_adm2 \gset
 select tests.create_request(:'adm', '2026-09-14', '2026-09-15') as r_open \gset
 
-select tests.as_authenticated(:'mgr');
+select tests.as_authenticated(:'adm2');
 select is(
-  (select status::text || '/' || decided_by::text from public.decide_leave_request(:'r_mgr', 'declined', 'Coverage')),
-  'declined/' || :'mgr',
-  'manager can decide an admin request'
+  (select status::text || '/' || decided_by::text from public.decide_leave_request(:'r_adm2', 'declined', 'Coverage')),
+  'declined/' || :'adm2',
+  'another admin decides an admin request'
 );
 
 select tests.as_authenticated(:'adm');
@@ -26,10 +27,10 @@ select throws_ok(
   'P0001', 'own_request', 'admin deciding their own request gets own_request'
 );
 
-select tests.as_authenticated(:'adm2');
+select tests.as_authenticated(:'mgr');
 select throws_ok(
   format('select public.decide_leave_request(%L, %L, %L)', :'r_open', 'approved', null),
-  'P0001', 'not_allowed', 'another admin cannot decide an admin request'
+  'P0001', 'not_allowed', 'manager refused while another admin is reachable'
 );
 
 select tests.as_authenticated(:'emp');
@@ -61,6 +62,17 @@ select is(
   (select status::text from public.leave_requests where id = :'r_open'),
   'pending',
   'refused calls left the request pending'
+);
+
+-- The single-admin net: with adm2 deactivated no other admin is reachable,
+-- so the unrouted request falls to managers.
+update public.profiles set is_active = false where id = :'adm2';
+select tests.create_request(:'adm', '2026-09-21', '2026-09-22') as r_solo \gset
+select tests.as_authenticated(:'mgr');
+select is(
+  (select status::text || '/' || decided_by::text from public.decide_leave_request(:'r_solo', 'approved', null)),
+  'approved/' || :'mgr',
+  'net: a manager decides an admin request when no other admin is reachable'
 );
 
 select * from finish();

@@ -13,7 +13,7 @@ let adminUserClient: Db;
 beforeAll(async () => {
   const adminUser = await createTestUser("admin");
   adminUserClient = await signedInClient(adminUser.email, adminUser.password);
-  await loadDemo({ admin: secretClient(), decider: adminUserClient, password: DEMO_PASSWORD });
+  await loadDemo({ admin: secretClient(), decider: adminUserClient, deciderId: adminUser.id, password: DEMO_PASSWORD });
 });
 
 afterAll(async () => {

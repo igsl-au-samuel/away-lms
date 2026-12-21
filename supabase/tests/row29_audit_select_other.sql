@@ -14,9 +14,9 @@ insert into public.leave_types (name, is_capped, default_allowance)
 values ('Row29 annual', true, 20) returning id as lt \gset
 
 select tests.as_authenticated(:'emp1');
-select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08');
+select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'mgr');
 select tests.as_authenticated(:'emp2');
-select public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15');
+select public.submit_leave_request(:'lt', '2026-09-14', '2026-09-15', null, :'mgr');
 select tests.as_authenticated(:'adm');
 select public.admin_set_allowance(:'emp2', :'lt', 2026::smallint, 25, 'Long service');
 select public.admin_set_active(:'emp2', false);

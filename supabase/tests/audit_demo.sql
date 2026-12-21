@@ -18,7 +18,7 @@ select public.admin_set_allowance(:'emp', :'lt', 2026::smallint, 25, 'Real figur
 select tests.reset_role();
 
 select tests.as_authenticated(:'dmo');
-select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08');
+select public.submit_leave_request(:'lt', '2026-09-07', '2026-09-08', null, :'adm');
 select tests.reset_role();
 
 -- A default change: subject null, so the flag falls back to the caller, who is not demo.
