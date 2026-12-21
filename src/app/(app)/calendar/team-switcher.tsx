@@ -21,6 +21,9 @@ export function TeamSwitcher({
       Team
       <select
         className="input"
+        // The wrapping label's text content includes every option, so the accessible name
+        // would read "Team All teams …"; aria-label keeps it just "Team".
+        aria-label="Team"
         value={selected ?? ""}
         onChange={(e) => {
           const team = e.target.value;
